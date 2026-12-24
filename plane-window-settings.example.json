@@ -1,5 +1,6 @@
 {
-  "home": { "lat": 44.0585, "lon": -123.0925, "elevFt": 680 },
-  "facing": 306,
+  "home": { "lat": 40.7774, "lon": -111.8882, "elevFt": 4530 },
+  "airport": { "iata": "SLC", "icao": "KSLC", "city": "Salt Lake City", "lat": 40.7884, "lon": -111.9778, "elevFt": 4227, "geoidFt": 56 },
+  "facing": 275,
   "width": 120
 }

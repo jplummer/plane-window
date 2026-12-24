@@ -2,7 +2,7 @@
 
 Names the planes you can see out of one particular window. It draws the sky from where you sit, puts each plane where you should see it, and tells you what it is, where it's from or going, and where to look.
 
-It's built for Eugene, Oregon, and its airport, EUG.
+It's built for Eugene, Oregon, and its airport, EUG, but you can point it at another airport.
 
 ## Try it
 
@@ -12,19 +12,17 @@ You need Node 18.11 or newer. There are no packages to install.
 node plane-window.mjs --demo
 ```
 
-Open the address it prints. The demo uses made-up planes, seen from Skinner Butte. It never uses your own location.
+Open the address it prints. The demo uses made-up planes, seen from the Utah State Capitol in Salt Lake City. It never uses your own location.
 
 ## Use it for your window
 
 1. Copy `plane-window-settings.example.json` to `plane-window-settings.json`.
-2. Put in your latitude, longitude, and elevation in feet. Set `facing` to the compass direction your window looks and `width` to how many degrees you can see across.
+2. Put in your latitude, longitude, and elevation in feet. Do the same for the airport you want to watch, or delete `airport` to use EUG. `geoidFt` corrects satellite altitudes to sea level: put in how many feet the geoid sits below the ellipsoid there. Set `facing` to the compass direction your window looks and `width` to how many degrees you can see across.
 3. Run `node plane-window.mjs` and open the address on any device on the same network.
 
 If planes show up to one side of where you see them, open "Adjust the window" on the page.
 
 Anyone on your network can open the page. Don't put it on the open internet: it shows how far each plane is from your home.
-
-To use another airport, change `EUG` near the top of the script, the `KEUG` weather address, and the places the page says "EUG."
 
 ## Work on it
 

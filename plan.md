@@ -63,7 +63,8 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
-- [x] 2026-12-24: Run the demo from Skinner Butte even when a home location is set, and keep it from saving over the real window settings.
+- [x] 2026-12-24: Make the airport a setting, and run the demo from the Utah State Capitol, looking toward SLC.
+- [x] 2026-12-24: Never run the demo from the home location, and keep it from saving over the real window settings.
 - [x] 2026-12-23: Say "Out of view" in the Nearby list only when another plane in the list is in view.
 - [x] 2026-12-23: Show both cities on planes flying past. Landings and departures still show one, since EUG is the other end.
 - [x] 2026-12-23: Restart the server and reload open pages when the code changes (`npm run dev`).
