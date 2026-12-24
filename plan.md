@@ -36,6 +36,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Settled
 
+- 2026-12-24: Route sources and the landing and departure guesses have to work at most domestic airports, not only EUG. Check changes against LAX, SEA, EUG, XNA, and STS.
 - 2026-12-24: Don't explain in words what the window view and map already show, such as where a plane is. Save the words for facts about the plane, and for why you can't see it.
 - 2026-12-24: No buttons for marking planes right, wrong, or not seen. A viewer can't know a plane is the wrong one, and "can't see it" isn't worth the space. Adjust the "easy to spot" limits by hand when they seem off.
 - 2026-12-24: The house sits where the wedge's edges reach the window view's bottom corners, so the map leads into the view. The map is turned to match the window, with north wherever it falls.
@@ -70,6 +71,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
+- [x] 2026-12-24: Stop calling a plane ours when it's using a neighboring airport. Checked on live traffic at LAX.
 - [x] 2026-12-24: Move the headline to the top of the map, next to the window view, and let the map show behind the footer.
 - [x] 2026-12-24: Add a second, more current source for routes, so most landings and departures show a city.
 - [x] 2026-12-24: Drop the captions and directions that the two views already show.

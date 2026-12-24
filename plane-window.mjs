@@ -116,8 +116,10 @@ const memory = new Map();   // hex -> { phase, seen, inWindow }
 export function phaseOf(p, prev) {
   // Training flights circle the airport, so climbing or descending there says little about intent.
   if (p.light && p.eugNm < 4) return 'nearby';
-  if (p.vr > 250 && p.agl < p.eugNm * 900 + 2500 && p.agl < 15000 && (p.closing < 0 || p.eugNm < 3)) return 'departing';
-  if (p.vr < -150 && p.agl < p.eugNm * 500 + 2500 && p.closing > 0.2 * p.gs) return 'arriving';
+  // Low and far out means it's using some other airport.
+  const ours = p.agl > (p.eugNm - 6) * 100;
+  if (ours && p.vr > 250 && p.agl < p.eugNm * 900 + 2500 && p.agl < 15000 && (p.closing < 0 || p.eugNm < 3)) return 'departing';
+  if (ours && p.vr < -150 && p.agl < p.eugNm * 500 + 2500 && p.closing > 0.2 * p.gs) return 'arriving';
   // A plane on downwind or levelled off is still doing whatever it was doing a minute ago.
   if (prev === 'arriving' && p.vr < 300 && p.eugNm < 25) return 'arriving';
   if (prev === 'departing' && p.vr > -300 && p.eugNm < 40) return 'departing';
@@ -160,6 +162,13 @@ export const hasLanded = (altitude, p) => altitude === 'ground' || (p.eugNm < 3 
 export function currentLeg(legs, p, phase) {
   for (const leg of legs) if (checkRoute(leg, p, phase)) return leg;
   return null;
+}
+
+// Where airports crowd together, a plane landing at one looks like it's landing at the next.
+// If none of its legs use our airport, but one fits how it's moving, it's on that leg instead.
+export function legElsewhere(legs, p) {
+  if (legs.some(leg => [leg.origin.icao, leg.destination.icao].includes(AIRPORT.icao))) return null;
+  return currentLeg(legs, p, 'passing');
 }
 
 // ---------- outside data ----------
@@ -271,6 +280,8 @@ export function describe(a) {
   p.route = currentLeg(raw?.legs ?? [], p, p.phase);
   const inbound = raw?.legs.find(leg => leg.destination.icao === AIRPORT.icao);
   if (!p.route && p.phase !== 'departing' && inbound && p.closing > 0.5 * gs && p.agl < 25000) { p.phase = 'arriving'; p.route = inbound; }
+  const elsewhere = !p.route && ['arriving', 'departing'].includes(p.phase) && legElsewhere(raw?.legs ?? [], p);
+  if (elsewhere) { p.phase = p.agl > 15000 ? 'passing' : 'nearby'; p.route = elsewhere; }
   const num = p.callsign.match(/^[A-Z]{3}(\d+)/)?.[1];
   p.name = raw?.airline && num ? `${shortAirline(raw.airline)} ${num}` : isAirline(p.callsign) ? p.callsign : p.type;
   p.named = isAirline(p.callsign);

@@ -1,7 +1,7 @@
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AIRPORT, isOverhead, sight, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff } from './plane-window.mjs';
+import { AIRPORT, phaseOf, isOverhead, sight, hasLanded, minutesToOver, checkRoute, currentLeg, legElsewhere, angleDiff } from './plane-window.mjs';
 
 test('a plane is overhead only when it is both close and low', () => {
   assert.equal(isOverhead({ miles: 0.4, agl: 2500 }), true);
@@ -49,4 +49,22 @@ test('a flight with several stops shows the leg next to our airport', () => {
   const legs = [{ origin: lga, destination: ord }, { origin: ord, destination: here }];
   assert.equal(currentLeg(legs, { agl: 2000, eugNm: 5, track: 0 }, 'arriving').origin, ord);
   assert.equal(currentLeg(legs, { agl: 2000, eugNm: 5, track: 0 }, 'departing'), null);
+});
+
+test('a plane landing at a neighboring airport is not ours', () => {
+  const denver = { icao: 'KDEN', lat: 39.86, lon: -104.67 }, burbank = { icao: 'KBUR', lat: 34.2, lon: -118.36 };
+  const ours = { icao: AIRPORT.icao, lat: 33.94, lon: -118.41 };
+  const p = { lat: 34.25, lon: -118.05, track: 260, agl: 3500, eugNm: 17 };
+  const toBurbank = { origin: denver, destination: burbank };
+  assert.equal(legElsewhere([toBurbank], p), toBurbank);
+  assert.equal(legElsewhere([toBurbank], { ...p, track: 80 }), null);           // flying the wrong way: an old listing
+  assert.equal(legElsewhere([toBurbank, { origin: denver, destination: ours }], p), null);
+});
+
+test('a plane low down and far out is using some other airport', () => {
+  const climbing = { vr: 1800, gs: 180, closing: -170 }, landing = { vr: -700, gs: 140, closing: 138 };
+  assert.equal(phaseOf({ ...climbing, eugNm: 3, agl: 1400 }), 'departing');
+  assert.equal(phaseOf({ ...climbing, eugNm: 31, agl: 2100 }), 'nearby');
+  assert.equal(phaseOf({ ...landing, eugNm: 8, agl: 2100 }), 'arriving');
+  assert.equal(phaseOf({ ...landing, eugNm: 20, agl: 1000 }), 'nearby');
 });
