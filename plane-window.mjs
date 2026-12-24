@@ -93,6 +93,15 @@ const TYPES = { E75L: 'Embraer E175', E75S: 'Embraer E175', E170: 'Embraer E170'
 const title = s => s.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
 export const typeName = a => TYPES[a.t] || (a.desc ? title(a.desc) : a.t) || (a.category === 'A7' ? 'Helicopter' : a.category === 'A1' ? 'Small plane' : 'Unknown type');
 const isLight = a => a.category === 'A1' || /^(C1[0-9]{2}|P28|PA\d|SR2|DA\d|BE3)/.test(a.t || '');
+// Which drawing to use. Codes are the ICAO type designators the feeds send.
+export function kindOf(a) {
+  const t = a.t || '';
+  if (a.category === 'A7' || /helicopter/i.test(TYPES[t] || a.desc || '')) return 'heli';
+  if (/^(DH8|AT[4-7]|C208|PC12|PC6|BE20|BE9|B190|B350|BE30|SW[34]|TBM|C130|C30J|P46T|E120|SF34)/.test(t)) return 'turboprop';
+  if (/^(CRJ|CL[36]|GL[EF5-7]|GLEX|GA[4-8]C|LJ|C25|C5[0-9]|C6[58]|C7[05]|E13|E14|E35L|E5[045]|FA|F2TH|F900|H25|PC24|BE40|HDJT|EA50|MD8|MD9|B71)/.test(t)) return 'rearjet';
+  if (isLight(a)) return 'light';
+  return a.category === 'A2' && !isAirline(a.flight) ? 'rearjet' : 'jet';
+}
 const isAirline = cs => /^[A-Z]{3}\d/.test(cs || '');
 const shortAirline = n => n.replace(/ (Air Lines|Airlines|Airways|Air)$/i, m => /^ air$/i.test(m) ? m : '');
 
@@ -190,7 +199,7 @@ export function describe(a) {
   const pos = { lat: a.lat, lon: a.lon };
   const gs = a.gs ?? 0, track = a.track ?? 0, vr = a.baro_rate ?? a.geom_rate ?? 0;
   const eugNm = distNm(pos, EUG), nm = distNm(HOME, pos);
-  const p = { ...pos, hex: a.hex, callsign: (a.flight || '').trim(), reg: a.r || '', type: typeName(a), light: isLight(a),
+  const p = { ...pos, hex: a.hex, callsign: (a.flight || '').trim(), reg: a.r || '', type: typeName(a), kind: kindOf(a), light: isLight(a) || kindOf(a) === 'heli',
     msl, agl: msl - EUG.elevFt, gs, track, vr, eugNm, closing: gs * Math.cos(rad(track - bearing(pos, EUG))),
     az: bearing(HOME, pos), el: elevation(HOME, pos, msl), miles: nm * 1.15078 };
   const mem = memory.get(a.hex) || {};
@@ -326,7 +335,7 @@ button.act{font:inherit;font-size:16px;color:var(--ink);background:none;border:1
 button.act:active,button.act.done{background:var(--ink);color:var(--paper)}
 button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 aside h2{font-size:15px;font-weight:600;margin:6px 0 2px}aside ul{list-style:none;margin:0;padding:0;font-size:15px;line-height:1.3}
-aside li{padding:5px 0;border-top:1px solid var(--line)}aside li span{color:var(--mid);display:block}
+aside li{padding:5px 0;border-top:1px solid var(--line);display:flex;gap:12px;align-items:center}aside li svg{width:38px;height:38px;flex:none;fill:currentColor}aside li span{color:var(--mid);display:block}
 footer{padding:4px 24px 14px;font-size:14px;color:var(--mid);display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
 footer a{color:inherit}details[open]{flex-basis:100%;order:9}summary{cursor:pointer;padding:6px 0}
 details form{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:6px 0;font-size:16px;color:var(--ink)}
@@ -338,7 +347,7 @@ input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;co
 <div id="sky" aria-label="The sky as seen from the window"></div><div id="marks" aria-hidden="true"></div>
 <main><section aria-live="polite"><h1 id="name">Looking for planes</h1><p id="what"></p><p id="how"></p>
 <div id="btns" hidden><button class="act" data-m="right">That's right</button><button class="act" data-m="wrong">Wrong plane</button><button class="act" data-m="unseen">Can't see it</button></div></section>
-<aside><h2 id="oh">Also around</h2><ul id="others"></ul></aside></main>
+<aside><h2 id="oh">Nearby</h2><ul id="others"></ul></aside></main>
 <footer><span id="warn" hidden></span><span id="count"></span><span>Planes: <a href="https://adsb.fi">adsb.fi</a> or <a href="https://adsb.lol">adsb.lol</a>. Routes: <a href="https://www.adsbdb.com">adsbdb</a></span>
 <details><summary>Adjust the window</summary><form id="set"><label>Center, in compass degrees<input name="facing" type="number" min="0" max="359" required></label><label>Width of view, in degrees<input name="width" type="number" min="30" max="180" required></label><button class="act">Save</button><span>West is 270. If planes show up left of where you see them, lower the center.</span></form></details></footer>
 <script>
@@ -361,6 +370,15 @@ function pick(){const v=S.planes.filter(p=>p.visible);const pinned=S.planes.find
  const rank=p=>p.miles+(p.phase==='arriving'||p.phase==='departing'?0:8)+(p.light?4:0);
  // Nothing easy to spot? Then name whatever is drawn in the window, and say why it's hard to see.
  return (v.length?v:S.planes.filter(p=>p.inWindow)).sort((a,b)=>rank(a)-rank(b))[0]}
+// Side views, nose to the left.
+const ICONS={
+ jet:'<path d="M4 25q0-3 6-3h25l5-9h4l-1 13q-1 2-4 2H11q-7 0-7-3z"/><path d="M20 26h9l7 8h-4z"/><path d="M17 29h7v3.500h-7z"/>',
+ rearjet:'<path d="M3 26q1-3 8-3h24l4-9h5l-2 12q-1 2-4 2H11q-8 0-8-2z"/><path d="M36 12h10v2H36z"/><path d="M28 19h8v4h-8z"/><path d="M21 27h7l6 5h-4z"/>',
+ turboprop:'<path d="M4 26q0-3 6-3h26l4-9h4l-1 12q-1 2-4 2H11q-7 0-7-2z"/><path d="M37 12h9v2h-9z"/><path d="M15 19h13v3.500H15z"/><path d="M13 13h1.800v15H13z"/>',
+ light:'<path d="M7 25q0-3 5-3l3-4h9l3 4 13 1 2-6h3v9l-22 3H11q-4 0-4-4z"/><path d="M12 15h16v2H12z"/><path d="M5 17h1.600v15H5z"/><circle cx="13" cy="33" r="2.200"/><circle cx="24" cy="33" r="2.200"/>',
+ heli:'<path d="M8 26q0-8 9-8h6q5 0 6 4l13-1v-5h3v9l-16 3q-2 5-8 5h-5q-8 0-8-7z"/><path d="M4 12h30v1.800H4z"/><path d="M18 13h2v6h-2z"/><path d="M9 36h20v1.800H9z"/>'};
+const KIND={jet:'Jet',rearjet:'Small jet',turboprop:'Turboprop',light:'Small plane',heli:'Helicopter'};
+const icon=p=>'<svg viewBox="0 0 48 48" aria-hidden="true"><g>'+ICONS[p.kind]+'</g></svg>';
 let hills=null,hillsAsked=0;
 async function getHills(){if(hills||!S.hasHills||hillsAsked)return;hillsAsked=1;try{hills=await(await fetch('/api/hills')).json();draw()}finally{hillsAsked=0}}
 // Far ridges first, then nearer ones painted over them.
@@ -381,7 +399,7 @@ function draw(){
  const hits=(a,b)=>a[0]<b[1]&&b[0]<a[1]&&a[2]<b[3]&&b[2]<a[3];
  const bodies=shown.map(p=>{const x=xOf(p.off),y=yOf(p.el);return [x-16,x+16,y-10,y+10]});
  for(const p of shown){keep[p.hex]=1;let e=els[p.hex];
-  if(!e){e=els[p.hex]=el('button',null,'plane new');e.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><g><path d="M4 25q0-3 6-3h25l5-9h4l-1 13q-1 2-4 2H11q-7 0-7-3z"/><path d="M20 26h9l7 8h-4z"/></g></svg>';e.append(el('b'));e.onclick=()=>{pin=pin===p.hex?null:p.hex;draw()};sky.append(e);setTimeout(()=>e.classList.remove('new'),60)}
+  if(!e){e=els[p.hex]=el('button',null,'plane new');e.innerHTML=icon(p);e.append(el('b'));e.onclick=()=>{pin=pin===p.hex?null:p.hex;draw()};sky.append(e);setTimeout(()=>e.classList.remove('new'),60)}
   const x=xOf(p.off),y=yOf(p.el);e.style.transform='translate('+x+'px,'+y+'px)';
   // The drawing points left; flip it for planes moving right, tilt it for climb and descent.
   const right=p.across>=0,tilt=p.vr>400?10:p.vr<-400?-5:0;
@@ -409,7 +427,7 @@ function draw(){
   $('what').textContent=next?'Next: '+next.name+(next.route?' from '+next.route.origin.city:'')+', landing in about '+next.etaMin+' min':'';
   const l=S.lastSeen;$('how').textContent=l?'Last: '+l.name+(l.route?', '+l.route.origin.city+' to '+l.route.destination.city:'')+', '+ago(l.at):''}
  const o=S.planes.filter(p=>p!==f).sort((a,b)=>b.visible-a.visible||a.miles-b.miles).slice(0,3),ul=$('others');ul.textContent='';$('oh').hidden=!o.length;
- for(const p of o){const li=el('li',p.name);li.append(el('span',doing(p)+(p.visible?'':p.inWindow?(p.hill?'. Behind the hills':p.cloud?'. Above the clouds':'. Too far to see'):'. Out of view')));ul.append(li)}
+ for(const p of o){const li=el('li'),t=el('div',p.name);li.innerHTML=icon(p);li.querySelector('svg').setAttribute('role','img');li.querySelector('svg').removeAttribute('aria-hidden');li.querySelector('svg').setAttribute('aria-label',KIND[p.kind]);li.append(t);t.append(el('span',doing(p)+(p.visible?'':p.inWindow?(p.hill?'. Behind the hills':p.cloud?'. Above the clouds':'. Too far to see'):'. Out of view')));ul.append(li)}
  const t=S.tally;$('count').textContent='Today: '+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window, '+t.spottable+' easy to spot. '+(t.right+t.wrong+t.unseen?t.right+' right, '+t.wrong+' wrong, '+t.unseen+' not seen.':'');
  const stale=S.updated&&S.now-S.updated>45000,w=$('warn');w.hidden=!(S.demo||stale||(S.error&&!S.updated));
  w.textContent=S.demo?'Demo: these planes are made up':stale?'No fresh data for '+Math.round((S.now-S.updated)/1000)+' seconds':'Can\u2019t reach the plane feeds. Trying again.';
