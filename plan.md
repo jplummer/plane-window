@@ -91,6 +91,16 @@ What makes that hard:
 - Cloud base: the nearest weather report from aviationweather.gov, every 10 minutes, or a minute after a failure.
 - Some small planes may not broadcast ADS-B at all, and won't appear.
 
+### Where it would be dull
+
+Checked 2026-12-24 with ADS-B Exchange's free hourly snapshots for 2026-07-01 and 2026-12-01, at the center of every Census tract in the lower 48, from 7 am to 10 pm. The score is how often a 120° window has a plane that's easy to spot at any given moment. It assumes clear skies.
+
+- With an open horizon, 0.3% of people live where that's under 5% of the time.
+- With trees up to 15° and nothing counted past 12 miles, it's 4%, and 13% of people are under 10%.
+- Dullest places: the southern Oregon coast, the far north coast of California, northern New England, and parts of the Dakotas, Montana, eastern New Mexico, and the Texas border.
+- What the window can see matters more than the town. With the horizon blocked to 15°, planes below 10,000 feet are in view under 2% of the time for 37% of people, against 4.5% with an open one.
+- Limits: two days, 48 snapshots, no clouds or hills, and small planes without ADS-B are missing. Remote areas may look emptier than they are, because receivers there are sparse.
+
 ### Files it creates
 
 - `plane-window-settings.json`: the home location (height is optional), plus the window center and width saved from the page.
