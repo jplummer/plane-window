@@ -440,7 +440,9 @@ function draw(){
   $('what').textContent=next?'Next: '+next.name+(next.route?' from '+next.route.origin.city:'')+', landing in about '+next.etaMin+' min':'';
   const l=S.lastSeen;$('how').textContent=l?'Last: '+l.name+(l.route?', '+l.route.origin.city+' to '+l.route.destination.city:'')+', '+ago(l.at):''}
  const o=S.planes.filter(p=>p!==f).sort((a,b)=>b.visible-a.visible||a.miles-b.miles).slice(0,3),ul=$('others');ul.textContent='';$('oh').hidden=!o.length;
- for(const p of o){const li=el('li'),t=el('div',p.name);li.innerHTML=icon(p);li.querySelector('svg').setAttribute('role','img');li.querySelector('svg').removeAttribute('aria-hidden');li.querySelector('svg').setAttribute('aria-label',KIND[p.kind]);li.append(t);t.append(el('span',doing(p)+(p.visible?'':p.inWindow?(p.hill?'. Behind the hills':p.cloud?'. Above the clouds':'. Too far to see'):'. Out of view')));ul.append(li)}
+ // "Out of view" only helps when another plane in the list is in view.
+ const someInView=o.some(p=>p.inWindow);
+ for(const p of o){const li=el('li'),t=el('div',p.name);li.innerHTML=icon(p);li.querySelector('svg').setAttribute('role','img');li.querySelector('svg').removeAttribute('aria-hidden');li.querySelector('svg').setAttribute('aria-label',KIND[p.kind]);li.append(t);t.append(el('span',doing(p)+(p.visible?'':p.inWindow?(p.hill?'. Behind the hills':p.cloud?'. Above the clouds':'. Too far to see'):someInView?'. Out of view':'')));ul.append(li)}
  const t=S.tally;$('count').textContent='Today: '+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window, '+t.spottable+' easy to spot. '+(t.right+t.wrong+t.unseen?t.right+' right, '+t.wrong+' wrong, '+t.unseen+' not seen.':'');
  const stale=S.updated&&S.now-S.updated>45000,w=$('warn');w.hidden=!(S.demo||stale||(S.error&&!S.updated));
  w.textContent=S.demo?'Demo: these planes are made up':stale?'No fresh data for '+Math.round((S.now-S.updated)/1000)+' seconds':'Can\u2019t reach the plane feeds. Trying again.';
