@@ -27,7 +27,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Open questions
 
-- Should the window view space directions the way the map does? It spaces degrees evenly, and the map doesn't, so the two line up only at the center and the edges.
+- Which spacing is better for the window view: even, or lined up with the map? Even is the default. Try both, then keep one.
 - Does the map's scale work on real traffic? It gives near distances more room than far ones, so a plane's path can look slightly bent.
 - How often do the public feeds lose planes low on approach?
 - How far away can we spot small planes? The script guesses 6 miles.
@@ -69,6 +69,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
+- [x] 2026-12-24: Add an option to space the window view the way the map does.
 - [x] 2026-12-24: Ghost planes that are the right way but behind the hills or too low to see, until they land. They don't count as crossing the window.
 - [x] 2026-12-24: Put the airport marker's point exactly on the airport's direction, with the label beside it.
 - [x] 2026-12-24: Remove the three marking buttons and what they logged.

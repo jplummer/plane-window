@@ -413,18 +413,22 @@ footer a{color:inherit}#facts{margin-left:auto;display:flex;flex-wrap:wrap;gap:4
 details form{position:absolute;z-index:3;left:12px;bottom:100%;max-width:min(560px,calc(100vw - 24px));background:var(--paper);border:1.5px solid var(--ink);border-radius:4px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px 16px;font-size:16px;color:var(--ink)}
 input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;color:inherit;border:1.5px solid var(--ink);border-radius:4px;margin-left:6px}
 #split{display:flex;align-items:center;gap:10px}#split input{width:220px;border:0;padding:0;margin:0;accent-color:var(--ink)}
+#lined{display:flex;align-items:center;gap:10px;min-height:44px}#lined input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--ink)}
 #warn{color:var(--ink);font-weight:600}[hidden]{display:none!important}
 @media(max-width:700px){#map{min-height:480px}#info{left:16px;right:16px;max-width:none}footer{padding:4px 16px 14px}}
 @media(prefers-reduced-motion:reduce){.plane,.blip{transition:none}}
 </style></head><body>
 <div id="sky" aria-label="The sky as seen from the window"></div>
 <main id="map" aria-label="Map from above, turned so the way the window looks is up"><div id="marks" aria-hidden="true"></div><section id="info" aria-live="polite"><p id="when" hidden></p><h1 id="name">Looking for planes</h1><p id="what"></p><p id="how"></p></section></main>
-<footer><details><summary>Adjust the view</summary><form id="set"><label id="split">Map<input name="split" type="range" min="20" max="60" aria-label="Height of the window view, as a percentage of the screen">Window</label><span>Drag toward the one you want bigger. Each device keeps its own.</span><label>Center, in compass degrees<input name="facing" type="number" min="0" max="359" required></label><label>Width of view, in degrees<input name="width" type="number" min="30" max="180" required></label><button class="act">Save</button><span>West is 270. If planes show up left of where you see them, lower the center.</span></form></details>
+<footer><details><summary>Adjust the view</summary><form id="set"><label id="split">Map<input name="split" type="range" min="20" max="60" aria-label="Height of the window view, as a percentage of the screen">Window</label><span>Drag toward the one you want bigger.</span><label id="lined"><input name="lined" type="checkbox">Line up the window with the map</label><span>Squeezes the middle and stretches the sides. Works up to 150 degrees wide. Each device keeps its own size and spacing.</span><label>Center, in compass degrees<input name="facing" type="number" min="0" max="359" required></label><label>Width of view, in degrees<input name="width" type="number" min="30" max="180" required></label><button class="act">Save</button><span>West is 270. If planes show up left of where you see them, lower the center.</span></form></details>
 <span id="warn" hidden></span><div id="facts"><span id="count"></span><span>Planes: <a href="https://adsb.fi">adsb.fi</a> or <a href="https://adsb.lol">adsb.lol</a>. Routes: <a href="https://www.adsbdb.com">adsbdb</a></span></div></footer>
 <script>
 const $=i=>document.getElementById(i),sky=$('sky');let S=null,version='',pin=null,quiet=null,els={},blips={},missed=0;
 const MAXEL=60,yOf=el=>(1-(Math.sqrt(Math.min(MAXEL,Math.max(0,el))+.25)-.5)/(Math.sqrt(MAXEL+.25)-.5)*.8)*(sky.clientHeight-26);
-const xOf=off=>(off/S.settings.width+.5)*sky.clientWidth;
+// Two ways to space directions across the window view: evenly, or as the map does, so each plane stands straight above its twin.
+let lined=false;
+const xOf=off=>{const w=S.settings.width,rad=Math.PI/180;
+ return (lined&&w<=150?Math.tan(off*rad)/Math.tan(w/2*rad)/2+.5:off/w+.5)*sky.clientWidth};
 const mi=n=>n<10?Math.round(n):Math.round(n/5)*5,ft=n=>n<5000?Math.round(n/100)*100:Math.round(n/1000)*1000;
 const num=n=>n.toLocaleString('en-US');
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
@@ -550,6 +554,8 @@ let settle;const redraw=()=>{if(!S)return;document.body.classList.add('still');d
 const setSplit=n=>document.documentElement.style.setProperty('--split',n);
 const range=$('set').split;range.value=38;try{const n=+localStorage.getItem('split');if(n>=20&&n<=60){range.value=n;setSplit(n)}}catch{}
 range.oninput=()=>{setSplit(range.value);try{localStorage.setItem('split',range.value)}catch{}redraw()};
+const spacing=$('set').lined;try{lined=spacing.checked=localStorage.getItem('lined')==='1'}catch{}
+spacing.onchange=()=>{lined=spacing.checked;try{localStorage.setItem('lined',lined?'1':'0')}catch{}redraw()};
 addEventListener('resize',redraw);tick();
 </script></body></html>`;
 
