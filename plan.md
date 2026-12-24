@@ -70,6 +70,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
+- [x] 2026-12-24: Move the headline to the top of the map, next to the window view, and let the map show behind the footer.
 - [x] 2026-12-24: Add a second, more current source for routes, so most landings and departures show a city.
 - [x] 2026-12-24: Drop the captions and directions that the two views already show.
 - [x] 2026-12-24: Say "Passing over" only when a high plane's path crosses the 5-mile ring, with the minutes until it does. Otherwise say "Passing by."

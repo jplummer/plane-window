@@ -400,7 +400,7 @@ const PAGE = String.raw`<!doctype html><html lang="en"><head><meta charset="utf-
 :root{--paper:#dfe2e0;--ground:#c3c9c6;--ink:#151918;--mid:#535b58;--line:#a9b0ad}
 .night{--paper:#101413;--ground:#222927;--ink:#d5dad7;--mid:#909995;--line:#3c4441}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
-body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;min-height:100dvh}
+body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;min-height:100dvh;position:relative}
 #sky{position:relative;flex:none;height:calc(var(--split,38)*1vh);height:calc(var(--split,38)*1dvh);min-height:150px;overflow:hidden;border-bottom:3px solid var(--ink)}
 .rule{position:absolute;left:0;right:0;border-top:1px dotted var(--line);font-size:13px;color:var(--mid);padding-left:12px}
 .ceil{position:absolute;right:12px;top:10px;font-size:14px;color:var(--mid)}
@@ -418,7 +418,7 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .plane.on b{font-weight:700;font-size:17px;bottom:48px}.plane.on::after{content:"";position:absolute;inset:0;border:2px solid var(--ink);border-radius:50%}
 .plane.on.dim{opacity:1}.plane.edgeL b{left:24px;transform:none;text-align:left}.plane.edgeR b{left:auto;right:24px;transform:none;text-align:right}
 /* The wedge matches the window view above it; everything the window can't see is grey. */
-#map{--mid:#434b48;background:var(--ground);position:relative;flex:1 0 auto;min-height:270px;overflow:hidden}
+#map{--mid:#434b48;background:var(--ground);position:relative;flex:1 0 auto;min-height:310px;overflow:hidden}
 #ground{position:absolute;inset:0;width:100%;height:100%;font-size:13px;fill:var(--mid)}
 .night #map{--mid:#a0a9a5}
 #ground .view{fill:var(--paper)}#ground .ring{fill:none;stroke:var(--mid);stroke-opacity:.45;stroke-dasharray:2 4}
@@ -429,22 +429,23 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .blip b i{display:block;font-style:normal;font-weight:400;font-size:12px}
 .blip.dim{color:var(--mid)}.blip.dim svg{fill:none;stroke:currentColor;stroke-width:2.5}
 .blip.on{z-index:1}.blip.on b{font-weight:700}.blip.on::after{content:"";position:absolute;inset:2px;border:2px solid var(--ink);border-radius:50%}
-#info{position:absolute;left:24px;bottom:10px;max-width:60%;z-index:2;pointer-events:none}
+#info{position:absolute;left:24px;top:36px;max-width:60%;z-index:2;pointer-events:none}
 h1{font-size:clamp(30px,4.4vw,56px);line-height:1.04;margin:0;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
 #when{margin:0;font-weight:600}
 #what{font-size:clamp(18px,2.1vw,25px);line-height:1.25;margin:4px 0 2px}#how{color:var(--mid);margin:0}
 button.act{font:inherit;font-size:16px;color:var(--ink);background:none;border:1.5px solid var(--ink);border-radius:4px;min-height:44px;padding:6px 16px;cursor:pointer}
 button.act:active{background:var(--ink);color:var(--paper)}
 button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-footer{position:relative;padding:4px 24px 14px;font-size:14px;color:var(--mid);display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
-footer a{color:inherit}#facts{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:flex-end;text-align:right}summary{cursor:pointer;padding:6px 0}
+/* Lies over the bottom of the map, which shows through. */
+footer{--mid:#434b48;position:absolute;left:0;right:0;bottom:0;z-index:3;pointer-events:none;padding:4px 24px 14px;font-size:14px;color:var(--mid);display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
+.night footer{--mid:#a0a9a5}footer a,footer details{pointer-events:auto}footer a{color:inherit}#facts{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:flex-end;text-align:right}summary{cursor:pointer;padding:6px 0}
 /* Opens over the map, so the view being adjusted keeps its size. */
 details form{position:absolute;z-index:3;left:12px;bottom:100%;max-width:min(560px,calc(100vw - 24px));background:var(--paper);border:1.5px solid var(--ink);border-radius:4px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px 16px;font-size:16px;color:var(--ink)}
 input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;color:inherit;border:1.5px solid var(--ink);border-radius:4px;margin-left:6px}
 #split{display:flex;align-items:center;gap:10px}#split input{width:220px;border:0;padding:0;margin:0;accent-color:var(--ink)}
 #lined{display:flex;align-items:center;gap:10px;min-height:44px}#lined input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--ink)}
 #warn{color:var(--ink);font-weight:600}[hidden]{display:none!important}
-@media(max-width:700px){#map{min-height:480px}#info{left:16px;right:16px;max-width:none}footer{padding:4px 16px 14px}}
+@media(max-width:700px){#map{min-height:540px}#info{left:16px;right:16px;top:auto;bottom:120px;max-width:none}footer{padding:4px 16px 14px}}
 @media(prefers-reduced-motion:reduce){.plane,.blip{transition:none}}
 </style></head><body>
 <div id="sky" aria-label="The sky as seen from the window"></div>
