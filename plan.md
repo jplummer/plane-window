@@ -29,6 +29,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 - How often do the public feeds lose planes low on approach?
 - How far away can we spot small planes? The script guesses 6 miles.
+- What counts as overhead? The script guesses within 1.5 miles and below 10,000 ft. The `overhead` rows in the log will help correct it.
 - Where should it run long term? The trial needs the Mac awake.
 
 ## Settled
@@ -55,7 +56,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 - `plane-window-settings.json`: the home location, plus the window center and width saved from the page.
 - `plane-window-skyline.json`: the hills around the house, worked out once by `terrain.mjs` from public elevation maps. Bare ground only.
-- `plane-window-log.csv`: a `crossed` row when a plane enters the window, a `spottable` row when it should be easy to see (close enough, below the clouds, not behind a hill), plus the marks.
+- `plane-window-log.csv`: a `crossed` row when a plane enters the window, a `spottable` row when it should be easy to see (close enough, below the clouds, not behind a hill), an `overhead` row when one flies over, at its closest, plus the marks.
 
 ### Prior art
 
@@ -63,6 +64,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
+- [x] 2026-12-24: Name planes that fly over the house, from any direction, and keep the name up for three minutes after.
 - [x] 2026-12-24: Retry failed hill maps and weather reports within a minute, and run without hills until the maps arrive.
 - [x] 2026-12-24: Make the airport a setting, and run the demo from the Utah State Capitol, looking toward SLC.
 - [x] 2026-12-24: Never run the demo from the home location, and keep it from saving over the real window settings.

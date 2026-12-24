@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node plane-window.mjs",
     "dev": "node --watch --watch-preserve-output plane-window.mjs",
-    "demo": "node plane-window.mjs --demo"
+    "demo": "node plane-window.mjs --demo",
+    "test": "node --test"
   }
 }

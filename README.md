@@ -1,6 +1,6 @@
 # Plane window
 
-Names the planes you can see out of one particular window. It draws the sky from where you sit, puts each plane where you should see it, and tells you what it is, where it's from or going, and where to look.
+Names the planes you can see out of one particular window. It draws the sky from where you sit, puts each plane where you should see it, and tells you what it is, where it's from or going, and where to look. When a plane flies right over, it names that one, and keeps the name up for a few minutes.
 
 It's built for Eugene, Oregon, and its airport, EUG, but you can point it at another airport.
 
@@ -26,7 +26,7 @@ Anyone on your network can open the page. Don't put it on the open internet: it 
 
 ## Work on it
 
-Run `npm run dev`. When you save a change to the code, the server restarts and any open page reloads itself.
+Run `npm run dev`. When you save a change to the code, the server restarts and any open page reloads itself. Run `npm test` for the tests.
 
 ## Keep your location private
 

@@ -13,7 +13,8 @@
 //
 //   plane-window-settings.json   your location, plus the window direction and width set on the page
 //   plane-window-skyline*.json   the hills around you, worked out on the first run by terrain.mjs
-//   plane-window-log.csv         a row when a plane enters the window, another when it should be easy to see, plus your marks
+//   plane-window-log.csv         a row when a plane enters the window, another when it should be easy to see, one for each
+//                                plane that flies over, plus your marks
 
 import http from 'node:http';
 import os from 'node:os';
@@ -134,6 +135,10 @@ export function checkRoute(r, p, phase) {
   return Math.cos(rad(p.track - bearing(p, to))) > 0.3 ? r : null;
 }
 
+// Close enough and low enough that you'd hear it and wonder what it was, whichever way it's going.
+// A first guess. The "overhead" rows in the log are there to correct it.
+export const isOverhead = p => p.miles <= 1.5 && p.agl < 10000;
+
 // ---------- outside data ----------
 async function getJson(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(9000), headers: { 'user-agent': 'plane-window (personal project)' } });
@@ -182,10 +187,11 @@ async function weatherLoop() { setTimeout(weatherLoop, await pollWeather() ? 10 
 let settings = { facing: base.facing ?? 270, width: base.width ?? 120 };
 const COLS = ['time', 'event', 'flight', 'registration', 'type', 'doing', 'from', 'to', 'compass_deg', 'height_deg', 'miles', 'cloud_ceiling_ft'];
 const localStamp = (d = new Date()) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 19).replace('T', ' ');
-let tally = { day: localStamp().slice(0, 10), crossed: 0, spottable: 0, right: 0, wrong: 0, unseen: 0 };
+const newTally = day => ({ day, crossed: 0, spottable: 0, overhead: 0, right: 0, wrong: 0, unseen: 0 });
+let tally = newTally(localStamp().slice(0, 10));
 const bump = ev => {
   const d = localStamp().slice(0, 10);
-  if (d !== tally.day) tally = { day: d, crossed: 0, spottable: 0, right: 0, wrong: 0, unseen: 0 };
+  if (d !== tally.day) tally = newTally(d);
   if (ev in tally) tally[ev]++;
 };
 // A restart shouldn't count the planes already in the window a second time.
@@ -240,13 +246,34 @@ export function describe(a) {
   p.far = Math.hypot(p.miles, p.agl / 5280) > reach;
   p.hill = p.el < hillsBefore(hills, p.az, p.miles);
   p.visible = p.inWindow && !p.cloud && !p.far && !p.hill;
+  p.overhead = isOverhead(p);
   p.across = Math.sin(rad(track - p.az));     // + moves right as you see it
   memory.set(a.hex, { ...mem, phase: p.phase, seen: Date.now() });
   return p;
 }
+// People ask "what was that?" after the noise, so remember each plane that flies over for a while.
+const passes = new Map();   // hex -> { p: the plane at its closest, at, last, done }
+const FLYOVER_SHOWN = 3 * 6e4;
+function endPass(v) { v.done = true; if (!justLogged('overhead', v.p)) log('overhead', v.p); }
+function trackPass(p) {
+  const now = Date.now();
+  let v = passes.get(p.hex);
+  if (p.overhead) {
+    if (!v || v.done) passes.set(p.hex, v = { p, at: now });
+    else if (p.miles < v.p.miles) { v.p = p; v.at = now; }
+    v.last = now;
+  } else if (v && !v.done) endPass(v);
+  // The airline and route lookup can finish after the plane has gone by.
+  if (v && !v.p.route) v.p = { ...v.p, name: p.name, route: p.route };
+}
+function flyover() {
+  const [v] = [...passes.values()].filter(v => Date.now() - v.at < FLYOVER_SHOWN).sort((a, b) => a.done - b.done || b.at - a.at);
+  return v ? { ...v.p, at: v.at, over: !v.done } : null;
+}
 function ingest(list, feed) {
   const planes = list.map(describe).filter(Boolean).sort((a, b) => a.miles - b.miles);
   for (const p of planes) {
+    trackPass(p);
     const m = memory.get(p.hex);
     if (p.inWindow) {
       if (!m.crossedAt || Date.now() - m.lastInWindow > 10 * 6e4) { m.crossedAt = Date.now(); m.logged = m.spotted = false; }
@@ -256,6 +283,10 @@ function ingest(list, feed) {
       if (m.logged && !m.spotted && p.visible) { if (!justLogged('spottable', p)) log('spottable', p); m.spotted = true; }
       lastSeen = { name: p.name, phase: p.phase, route: p.route, type: p.type, at: Date.now() };
     }
+  }
+  for (const [k, v] of passes) {
+    if (!v.done && Date.now() - v.last > 6e4) endPass(v);       // the feed lost it
+    if (v.done && Date.now() - v.at > 20 * 6e4) passes.delete(k);
   }
   for (const [k, m] of memory) if (Date.now() - m.seen > 20 * 6e4) memory.delete(k);
   state = { planes, feed, updated: Date.now(), error: null };
@@ -287,19 +318,22 @@ function demoPlanes() {
   routes.set('TST101', { ...far, route: { airline: 'Example Airlines', origin: place('KSFO', 'SFO', 'San Francisco', 37.62, -122.38), destination: E } });
   routes.set('TST202', { ...far, route: { airline: 'Sample Air', origin: E, destination: place('KDEN', 'DEN', 'Denver', 39.86, -104.67) } });
   routes.set('TST900', { ...far, route: { airline: 'Placeholder Airways', origin: place('KLAX', 'LAX', 'Los Angeles', 33.94, -118.41), destination: place('KSEA', 'SEA', 'Seattle', 47.45, -122.31) } });
-  const A = s % 170, B = s % 240;
+  routes.set('TST303', { ...far, route: { airline: 'Pretend Cargo', origin: place('KRKS', 'RKS', 'Rock Springs', 41.59, -109.07), destination: E } });
+  const A = s % 170, B = s % 240, C = (s + 25) % 230;
   return [
     { hex: 'd1', flight: 'TST101', r: 'N101XX', t: 'E75L', category: 'A3', alt_geom: elevFt + 1430 - 11.5 * A, baro_rate: -700, ...go(lat - 0.133, lon, 0, 135, A) },
     { hex: 'd2', flight: 'TST202', r: 'N202XX', t: 'A320', category: 'A3', alt_geom: elevFt + 330 + 36 * B, baro_rate: 2200, ...go(lat + 0.017, lon, 15, 210, B) },
     { hex: 'd3', flight: 'N555XX', r: 'N555XX', t: 'C172', category: 'A1', alt_geom: elevFt + 1700, baro_rate: 0, ...go(lat - 0.02, lon + 0.05, 100 + s, 95, 20) },
     { hex: 'd4', flight: 'TST900', r: 'N900XX', t: 'B738', category: 'A3', alt_geom: 36000, baro_rate: 0, ...go(lat - 0.173, lon + 0.02, 2, 450, s % 120) },
+    // Comes from behind the viewpoint, passes right over, and flies on into the window.
+    { hex: 'd5', flight: 'TST303', r: 'N303XX', t: 'C208', category: 'A1', alt_geom: elevFt + 3000 - 5 * C, baro_rate: -300, ...go(HOME.lat, HOME.lon + 0.066, 270, 110, C) },
   ];
 }
 
 // ---------- web server ----------
 const readBody = req => new Promise((ok, no) => { let b = ''; req.on('data', d => { b += d; if (b.length > 2000) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(b)); req.on('error', no); });
 function snapshot() {
-  return { ...state, now: Date.now(), settings, airport: AIRPORT.iata, version: PAGE_VERSION, hasHills: !!hills, weather, tally, lastSeen, demo: DEMO,
+  return { ...state, now: Date.now(), settings, airport: AIRPORT.iata, version: PAGE_VERSION, hasHills: !!hills, weather, tally, lastSeen, flyover: flyover(), demo: DEMO,
     eugOff: angleDiff(bearing(HOME, AIRPORT), settings.facing), night: sunAltitude(Date.now(), HOME.lat, HOME.lon) < -4 };
 }
 const server = http.createServer(async (req, res) => {
@@ -313,7 +347,7 @@ const server = http.createServer(async (req, res) => {
       if (!/^application\/json/.test(req.headers['content-type'] || '')) return json(415, {});
       const b = JSON.parse(await readBody(req));
       if (req.url === '/api/mark' && ['right', 'wrong', 'unseen'].includes(b.mark)) {
-        const p = state.planes.find(p => p.hex === b.hex);
+        const p = state.planes.find(p => p.hex === b.hex) ?? passes.get(b.hex)?.p;
         if (!p) return json(404, {});
         log(b.mark, p); return json(200, snapshot());
       }
@@ -351,6 +385,7 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .plane.on.dim{opacity:1}.plane.edgeL b{left:0;transform:none}.plane.edgeR b{left:auto;right:0;transform:none}
 main{padding:14px 24px 10px;display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,27%);gap:8px 36px}
 h1{font-size:clamp(34px,6.4vw,72px);line-height:1.04;margin:0;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
+#when{margin:0;font-weight:600}
 #what{font-size:clamp(20px,2.7vw,30px);line-height:1.25;margin:6px 0 4px}#how{color:var(--mid);margin:0}
 #btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 button.act{font:inherit;font-size:16px;color:var(--ink);background:none;border:1.5px solid var(--ink);border-radius:4px;min-height:44px;padding:6px 16px;cursor:pointer}
@@ -367,7 +402,7 @@ input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;co
 @media(prefers-reduced-motion:reduce){.plane{transition:none}}
 </style></head><body>
 <div id="sky" aria-label="The sky as seen from the window"></div><div id="marks" aria-hidden="true"></div>
-<main><section aria-live="polite"><h1 id="name">Looking for planes</h1><p id="what"></p><p id="how"></p>
+<main><section aria-live="polite"><p id="when" hidden></p><h1 id="name">Looking for planes</h1><p id="what"></p><p id="how"></p>
 <div id="btns" hidden><button class="act" data-m="right">That's right</button><button class="act" data-m="wrong">Wrong plane</button><button class="act" data-m="unseen">Can't see it</button></div></section>
 <aside><h2 id="oh">Nearby</h2><ul id="others"></ul></aside></main>
 <footer><span id="warn" hidden></span><span id="count"></span><span>Planes: <a href="https://adsb.fi">adsb.fi</a> or <a href="https://adsb.lol">adsb.lol</a>. Routes: <a href="https://www.adsbdb.com">adsbdb</a></span>
@@ -390,6 +425,8 @@ function where(p){const w=S.settings.width/2,q=p.off/w;
  const side=q<-.6?'far left':q<-.2?'left of center':q>.6?'far right':q>.2?'right of center':'straight out';
  const up=p.el<3?'just above the horizon':p.el<12?'low':p.el<35?'partway up':'high up';return 'Look '+side+', '+up}
 function pick(){const v=S.planes.filter(p=>p.visible);const pinned=S.planes.find(p=>p.hex===pin&&p.inWindow);if(pinned)return pinned;pin=null;
+ // A plane right over the house beats anything in the window, during and for a few minutes after.
+ const o=S.flyover;if(o){const live=S.planes.find(p=>p.hex===o.hex);return o.over?live||o:{...(live||o),flewOver:o}}
  const rank=p=>p.miles+(p.phase==='arriving'||p.phase==='departing'?0:8)+(p.light?4:0);
  // Nothing easy to spot? Then name whatever is drawn in the window, and say why it's hard to see.
  return (v.length?v:S.planes.filter(p=>p.inWindow)).sort((a,b)=>rank(a)-rank(b))[0]}
@@ -418,7 +455,7 @@ function draw(){
  if(S.weather)sky.prepend(el('div',S.weather.ceiling!=null?'Cloud base '+num(S.weather.ceiling)+' ft':'No cloud ceiling','ceil'));
  getHills();drawHills();
  const f=pick(),keep={},labels=[];
- const shown=S.planes.filter(p=>p.inWindow).sort((a,b)=>(b===f)-(a===f)||b.visible-a.visible);
+ const shown=S.planes.filter(p=>p.inWindow).sort((a,b)=>(b.hex===f?.hex)-(a.hex===f?.hex)||b.visible-a.visible);
  const hits=(a,b)=>a[0]<b[1]&&b[0]<a[1]&&a[2]<b[3]&&b[2]<a[3];
  const bodies=shown.map(p=>{const x=xOf(p.off),y=yOf(p.el);return [x-16,x+16,y-10,y+10]});
  for(const p of shown){keep[p.hex]=1;let e=els[p.hex];
@@ -427,13 +464,13 @@ function draw(){
   // The drawing points left; flip it for planes moving right, tilt it for climb and descent.
   const right=p.across>=0,tilt=p.vr>400?10:p.vr<-400?-5:0;
   e.querySelector('g').setAttribute('transform',(right?'translate(48 0) scale(-1 1) ':'')+'rotate('+tilt+' 24 24) translate(24 24) scale('+(p.light?.6:p.miles>12?.72:.95)+') translate(-24 -24)');
-  e.classList.toggle('dim',!p.visible);e.classList.toggle('on',p===f);
+  e.classList.toggle('dim',!p.visible);e.classList.toggle('on',p.hex===f?.hex);
   const cap=caption(p),wide=Math.max(p.name.length*9,cap.length*7)+16,edge=x<wide/2?'L':x>sky.clientWidth-wide/2?'R':'';
   e.classList.toggle('edgeL',edge==='L');e.classList.toggle('edgeR',edge==='R');
   const lx=edge==='L'?x-22+wide/2:edge==='R'?x+22-wide/2:x;
   // Drop the caption, then the name, when they'd land on something else.
-  const box=lines=>{const low=y-(p===f?26:16);return [lx-wide/2,lx+wide/2,low-lines*18,low]};
-  const full=cap&&!labels.some(l=>hits(l,box(2)))&&(p===f||!bodies.some(b=>hits(b,box(2))));
+  const box=lines=>{const low=y-(p.hex===f?.hex?26:16);return [lx-wide/2,lx+wide/2,low-lines*18,low]};
+  const full=cap&&!labels.some(l=>hits(l,box(2)))&&(p.hex===f?.hex||!bodies.some(b=>hits(b,box(2))));
   const named=full||!labels.some(l=>hits(l,box(1))),b=e.querySelector('b');
   b.textContent=named?p.name:'';if(full)b.append(el('i',cap));if(named)labels.push(box(full?2:1));
   e.setAttribute('aria-label',p.name+', '+doing(p)+(p.visible?'':p.hill?', behind the hills':p.cloud?', above the clouds':', probably too far to see'))}
@@ -441,19 +478,19 @@ function draw(){
  const marks=$('marks');marks.textContent='';
  for(const [d,n] of [[0,'N'],[45,'NE'],[90,'E'],[135,'SE'],[180,'S'],[225,'SW'],[270,'W'],[315,'NW']]){const o=((d-S.settings.facing+540)%360)-180;if(Math.abs(o)<S.settings.width/2-2){const s=el('span',n);s.style.left=xOf(o)+'px';marks.append(s)}}
  if(Math.abs(S.eugOff)<S.settings.width/2){const s=el('span','\u25b2 '+S.airport,'eug');s.style.left=xOf(S.eugOff)+'px';marks.append(s)}
- $('btns').hidden=!f;
- if(f){$('name').textContent=f.name;$('what').textContent=doing(f);
-  $('how').textContent=[f.name===f.type?f.reg:f.type,num(ft(f.agl))+' ft up',mi(f.miles)<1?'under a mile away':mi(f.miles)+(mi(f.miles)===1?' mile':' miles')+' away'].filter(Boolean).join(', ')+'. '+(f.visible?where(f)+'.':f.hill?'Behind the hills.':f.cloud?'Above the clouds, so you probably can\u2019t see it.':'Probably too far to see.');
+ $('btns').hidden=!f;const over=f&&(f.flewOver?(f.flewOver.el>40?'Flew over ':'Flew past ')+ago(f.flewOver.at):f.overhead?(f.el>40?'Right overhead':'Close by'):'');$('when').hidden=!over;$('when').textContent=over||'';
+ if(f){const at=f.flewOver||f;$('name').textContent=f.name;$('what').textContent=doing(f);
+  $('how').textContent=[f.name===f.type?f.reg:f.type,num(ft(at.agl))+' ft up'+(f.flewOver?' as it passed':''),f.flewOver||f.overhead?'':mi(f.miles)<1?'under a mile away':mi(f.miles)+(mi(f.miles)===1?' mile':' miles')+' away'].filter(Boolean).join(', ')+'. '+(f.flewOver||f.overhead?'':f.visible?where(f)+'.':f.hill?'Behind the hills.':f.cloud?'Above the clouds, so you probably can\u2019t see it.':'Probably too far to see.');
   document.querySelectorAll('[data-m]').forEach(b=>{b.onclick=()=>mark(f.hex,b.dataset.m);b.classList.toggle('done',marked[f.hex]===b.dataset.m)})}
  else{const next=S.planes.filter(p=>p.phase==='arriving'&&!p.light).sort((a,b)=>a.etaMin-b.etaMin)[0];
   $('name').textContent=S.updated?'Nothing in view':'Looking for planes';
   $('what').textContent=next?'Next: '+next.name+(next.route?' from '+next.route.origin.city:'')+', landing in about '+next.etaMin+' min':'';
   const l=S.lastSeen;$('how').textContent=l?'Last: '+l.name+(l.route?', '+l.route.origin.city+' to '+l.route.destination.city:'')+', '+ago(l.at):''}
- const o=S.planes.filter(p=>p!==f).sort((a,b)=>b.visible-a.visible||a.miles-b.miles).slice(0,3),ul=$('others');ul.textContent='';$('oh').hidden=!o.length;
+ const o=S.planes.filter(p=>p.hex!==f?.hex).sort((a,b)=>b.visible-a.visible||a.miles-b.miles).slice(0,3),ul=$('others');ul.textContent='';$('oh').hidden=!o.length;
  // "Out of view" only helps when another plane in the list is in view.
  const someInView=o.some(p=>p.inWindow);
  for(const p of o){const li=el('li'),t=el('div',p.name);li.innerHTML=icon(p);li.querySelector('svg').setAttribute('role','img');li.querySelector('svg').removeAttribute('aria-hidden');li.querySelector('svg').setAttribute('aria-label',KIND[p.kind]);li.append(t);t.append(el('span',doing(p)+(p.visible?'':p.inWindow?(p.hill?'. Behind the hills':p.cloud?'. Above the clouds':'. Too far to see'):someInView?'. Out of view':'')));ul.append(li)}
- const t=S.tally;$('count').textContent='Today: '+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window, '+t.spottable+' easy to spot. '+(t.right+t.wrong+t.unseen?t.right+' right, '+t.wrong+' wrong, '+t.unseen+' not seen.':'');
+ const t=S.tally;$('count').textContent='Today: '+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window, '+t.spottable+' easy to spot, '+t.overhead+' flew over. '+(t.right+t.wrong+t.unseen?t.right+' right, '+t.wrong+' wrong, '+t.unseen+' not seen.':'');
  const stale=S.updated&&S.now-S.updated>45000,w=$('warn');w.hidden=!(S.demo||stale||(S.error&&!S.updated));
  w.textContent=S.demo?'Demo: these planes are made up':stale?'No fresh data for '+Math.round((S.now-S.updated)/1000)+' seconds':'Can\u2019t reach the plane feeds. Trying again.';
  const fm=$('set');if(!fm.contains(document.activeElement)){fm.facing.value=S.settings.facing;fm.width.value=S.settings.width}}
