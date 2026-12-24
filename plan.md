@@ -44,6 +44,7 @@ What makes that hard:
 
 - E-paper version: a wide strip with EUG fixed at the center and planes closing in or heading out on either side.
 - Use the Poem/1 clock as a first e-paper screen (see ~/Projects/poem-too). It asks its server for text once a minute, two lines at a time, so it could name the plane but not draw the sky.
+- A separate product: a phone app that names the plane you point at, with the label over the real sky, similar to Pointer-AR (see ~/Projects/pointer-ar). Lining a plane up with where you see it belongs there, since this page is a diagram.
 - Have pointer-bot point at the plane while the screen names it (see ~/Projects/pointer-bot).
 - Add a USB ADS-B receiver and antenna in the window, if the public feeds lose planes near the ground.
 - Notes for getting location and heading from an iPad or phone (see "Where this is going"):
