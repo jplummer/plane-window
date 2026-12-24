@@ -2,7 +2,7 @@
 
 Names the planes you can see out of one particular window. It draws the sky from where you sit, puts each plane where you should see it, and tells you what it is, where it's from or going, and where to look. When a plane flies right over, it names that one, and keeps the name up for a few minutes.
 
-Below the sky is a map from above, turned so the way you look is up. The light wedge is what the window sees, and it opens into the picture above it. Planes outside the wedge are the ones you can hear or miss. An outlined plane is in the right direction, but too far away, behind a hill, or above the clouds. Tap any plane to read about it, and tap it again to deselect it.
+Below the sky is a map from above, turned so the way you look is up. The light wedge is what the window sees, and it opens into the picture above it. Planes outside the wedge are the ones you can hear or miss. An outlined plane is in the right direction, but too far away, too low, behind a hill, or above the clouds. Tap any plane to read about it, and tap it again to deselect it.
 
 It's built for Eugene, Oregon, and its airport, EUG, but you can point it at another airport.
 

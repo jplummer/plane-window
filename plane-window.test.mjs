@@ -1,7 +1,7 @@
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isOverhead, checkRoute, angleDiff } from './plane-window.mjs';
+import { isOverhead, sight, hasLanded, checkRoute, angleDiff } from './plane-window.mjs';
 
 test('a plane is overhead only when it is both close and low', () => {
   assert.equal(isOverhead({ miles: 0.4, agl: 2500 }), true);
@@ -19,4 +19,18 @@ test('a route the plane is flying away from is not shown', () => {
 test('compass differences wrap around north', () => {
   assert.equal(angleDiff(10, 350), 20);
   assert.equal(angleDiff(350, 10), -20);
+});
+
+test('a plane below the horizon is in the window, but only as a ghost', () => {
+  const plane = { off: 10, el: 2, cloud: false, far: false, hill: false };
+  assert.deepEqual(sight(plane, 120), { inWindow: true, low: false, visible: true });
+  assert.deepEqual(sight({ ...plane, el: -0.5 }, 120), { inWindow: true, low: true, visible: false });
+  assert.deepEqual(sight({ ...plane, hill: true }, 120), { inWindow: true, low: false, visible: false });
+  assert.equal(sight({ ...plane, off: 70 }, 120).inWindow, false);
+});
+
+test('a plane is gone once it has landed, but not on final approach', () => {
+  assert.equal(hasLanded('ground', { eugNm: 0, agl: 0, gs: 20 }), true);
+  assert.equal(hasLanded(400, { eugNm: 0.3, agl: 30, gs: 15 }), true);
+  assert.equal(hasLanded(500, { eugNm: 0.5, agl: 130, gs: 125 }), false);
 });

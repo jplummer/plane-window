@@ -69,6 +69,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
+- [x] 2026-12-24: Ghost planes that are the right way but behind the hills or too low to see, until they land. They don't count as crossing the window.
 - [x] 2026-12-24: Put the airport marker's point exactly on the airport's direction, with the label beside it.
 - [x] 2026-12-24: Remove the three marking buttons and what they logged.
 - [x] 2026-12-24: Add a slider for how the screen is split. On a short map everything flattens, so the wedge still reaches the corners.

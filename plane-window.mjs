@@ -139,6 +139,14 @@ export function checkRoute(r, p, phase) {
 // A first guess. The "overhead" rows in the log are there to correct it.
 export const isOverhead = p => p.miles <= 1.5 && p.agl < 10000;
 
+// Is it the way the window looks, and could you see it? One that's too low still gets drawn, as a ghost.
+export function sight(p, width) {
+  const inWindow = Math.abs(p.off) <= width / 2, low = p.el <= 0.3;
+  return { inWindow, low, visible: inWindow && !low && !p.cloud && !p.far && !p.hill };
+}
+// Most planes say when they're on the ground. This catches the ones that don't.
+export const hasLanded = (altitude, p) => altitude === 'ground' || (p.eugNm < 3 && p.agl < 150 && p.gs < 40);
+
 // ---------- outside data ----------
 async function getJson(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(9000), headers: { 'user-agent': 'plane-window (personal project)' } });
@@ -229,6 +237,7 @@ export function describe(a) {
   const p = { ...pos, hex: a.hex, callsign: (a.flight || '').trim(), reg: a.r || '', type: typeName(a), kind: kindOf(a), light: isLight(a) || kindOf(a) === 'heli',
     msl, agl: msl - AIRPORT.elevFt, gs, track, vr, eugNm, closing: gs * Math.cos(rad(track - bearing(pos, AIRPORT))),
     az: bearing(HOME, pos), el: elevation(HOME, pos, msl), miles: nm * 1.15078 };
+  if (hasLanded(a.alt_baro, p)) return null;
   const mem = memory.get(a.hex) || {};
   p.phase = phaseOf(p, mem.phase);
   const raw = isAirline(p.callsign) ? routeFor(p.callsign) : null;
@@ -240,12 +249,11 @@ export function describe(a) {
   if (p.phase === 'arriving') p.etaMin = Math.max(1, Math.round(eugNm * 1.15 / Math.max(gs, 60) * 60));
   // Will you actually see it?
   p.off = angleDiff(p.az, settings.facing);
-  p.inWindow = Math.abs(p.off) <= settings.width / 2 && p.el > 0.3;
   p.cloud = weather?.ceiling != null && p.agl > weather.ceiling;
   const reach = Math.min(p.light ? 6 : a.category === 'A2' ? 12 : 22, weather?.visMi >= 10 || !weather ? 99 : weather.visMi);
   p.far = Math.hypot(p.miles, p.agl / 5280) > reach;
   p.hill = p.el < hillsBefore(hills, p.az, p.miles);
-  p.visible = p.inWindow && !p.cloud && !p.far && !p.hill;
+  Object.assign(p, sight(p, settings.width));
   p.overhead = isOverhead(p);
   p.across = Math.sin(rad(track - p.az));     // + moves right as you see it
   memory.set(a.hex, { ...mem, phase: p.phase, seen: Date.now() });
@@ -275,7 +283,7 @@ function ingest(list, feed) {
   for (const p of planes) {
     trackPass(p);
     const m = memory.get(p.hex);
-    if (p.inWindow) {
+    if (p.inWindow && !p.low) {        // ghosts don't count as crossing the window
       if (!m.crossedAt || Date.now() - m.lastInWindow > 10 * 6e4) { m.crossedAt = Date.now(); m.logged = m.spotted = false; }
       m.lastInWindow = Date.now();
       // Give the route lookup a moment before writing the row.
@@ -321,7 +329,7 @@ function demoPlanes() {
   routes.set('TST303', { ...far, route: { airline: 'Pretend Cargo', origin: place('KRKS', 'RKS', 'Rock Springs', 41.59, -109.07), destination: E } });
   const A = s % 170, B = s % 240, C = (s + 25) % 230;
   return [
-    { hex: 'd1', flight: 'TST101', r: 'N101XX', t: 'E75L', category: 'A3', alt_geom: elevFt + 1430 - 11.5 * A, baro_rate: -700, ...go(lat - 0.133, lon, 0, 135, A) },
+    { hex: 'd1', flight: 'TST101', r: 'N101XX', t: 'E75L', category: 'A3', alt_geom: elevFt + 1430 - 8 * A, baro_rate: -480, ...go(lat - 0.133, lon, 0, 135, A) },
     { hex: 'd2', flight: 'TST202', r: 'N202XX', t: 'A320', category: 'A3', alt_geom: elevFt + 330 + 36 * B, baro_rate: 2200, ...go(lat + 0.017, lon, 15, 210, B) },
     { hex: 'd3', flight: 'N555XX', r: 'N555XX', t: 'C172', category: 'A1', alt_geom: elevFt + 1700, baro_rate: 0, ...go(lat - 0.02, lon + 0.05, 100 + s, 95, 20) },
     { hex: 'd4', flight: 'TST900', r: 'N900XX', t: 'B738', category: 'A3', alt_geom: 36000, baro_rate: 0, ...go(lat - 0.173, lon + 0.02, 2, 450, s % 120) },
@@ -349,7 +357,7 @@ const server = http.createServer(async (req, res) => {
       if (req.url === '/api/settings' && Number.isFinite(b.facing) && Number.isFinite(b.width)) {
         settings = { facing: ((Math.round(b.facing) % 360) + 360) % 360, width: Math.min(180, Math.max(30, Math.round(b.width))) };
         if (!DEMO) fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ ...saved, ...settings }, null, 2) + '\n');
-        if (DEMO) ingest(demoPlanes(), 'demo'); else state.planes.forEach(p => { p.off = angleDiff(p.az, settings.facing); p.inWindow = Math.abs(p.off) <= settings.width / 2 && p.el > 0.3; p.visible = p.inWindow && !p.cloud && !p.far && !p.hill; });
+        if (DEMO) ingest(demoPlanes(), 'demo'); else state.planes.forEach(p => { p.off = angleDiff(p.az, settings.facing); Object.assign(p, sight(p, settings.width)); });
         return json(200, snapshot());
       }
     }
@@ -515,14 +523,14 @@ function draw(){
   const cap=caption(p),wide=Math.max(p.name.length*9,cap.length*7)+16,edge=x<wide/2?'L':x>sky.clientWidth-wide/2?'R':'';
   e.classList.toggle('edgeL',edge==='L');e.classList.toggle('edgeR',edge==='R');
   const b=e.querySelector('b');b.textContent=p.name;if(cap)b.append(el('i',cap));
-  e.setAttribute('aria-label',p.name+', '+doing(p)+(p.visible?'':p.hill?', behind the hills':p.cloud?', above the clouds':', probably too far to see'))}
+  e.setAttribute('aria-label',p.name+', '+doing(p)+(p.visible?'':p.hill?', behind the hills':p.low?', too low to see':p.cloud?', above the clouds':', probably too far to see'))}
  for(const h in els)if(!keep[h]){els[h].remove();delete els[h]}
  const marks=$('marks');marks.textContent='';
  for(const [d,n] of [[0,'N'],[45,'NE'],[90,'E'],[135,'SE'],[180,'S'],[225,'SW'],[270,'W'],[315,'NW']]){const o=((d-S.settings.facing+540)%360)-180;if(Math.abs(o)<S.settings.width/2-2){const s=el('span',n);s.style.left=xOf(o)+'px';marks.append(s)}}
  if(Math.abs(S.airportOff)<S.settings.width/2){const s=el('span',S.airport,'eug');s.style.left=xOf(S.airportOff)+'px';marks.append(s)}
  const over=f&&(f.flewOver?(f.flewOver.el>40?'Flew over ':'Flew past ')+ago(f.flewOver.at):f.overhead?(f.el>40?'Right overhead':'Close by'):'');$('when').hidden=!over;$('when').textContent=over||'';
  if(f){const at=f.flewOver||f;$('name').textContent=f.name;$('what').textContent=f.gone?doing(f).replace(/ in about .*/,''):doing(f);
-  $('how').textContent=[f.name===f.type?f.reg:f.type,num(ft(at.agl))+' ft up'+(f.flewOver?' as it passed':''),f.flewOver||f.overhead?'':mi(f.miles)<1?'under a mile away':mi(f.miles)+(mi(f.miles)===1?' mile':' miles')+' away'].filter(Boolean).join(', ')+'. '+(f.flewOver||f.overhead?'':!f.inWindow?'Out of the window\u2019s view, '+side(f)+'.':f.visible?where(f)+'.':f.hill?'Behind the hills.':f.cloud?'Above the clouds, so you probably can\u2019t see it.':'Probably too far to see.');}
+  $('how').textContent=[f.name===f.type?f.reg:f.type,num(ft(at.agl))+' ft up'+(f.flewOver?' as it passed':''),f.flewOver||f.overhead?'':mi(f.miles)<1?'under a mile away':mi(f.miles)+(mi(f.miles)===1?' mile':' miles')+' away'].filter(Boolean).join(', ')+'. '+(f.flewOver||f.overhead?'':!f.inWindow?'Out of the window\u2019s view, '+side(f)+'.':f.visible?where(f)+'.':f.hill?'Behind the hills.':f.low?'Too low to see from here.':f.cloud?'Above the clouds, so you probably can\u2019t see it.':'Probably too far to see.');}
  else if(quiet){$('name').textContent='';$('what').textContent='';$('how').textContent='Tap a plane to read about it.'}
  else{const next=S.planes.filter(p=>p.phase==='arriving'&&!p.light).sort((a,b)=>a.etaMin-b.etaMin)[0];
   $('name').textContent=S.updated?'Nothing in view':'Looking for planes';
