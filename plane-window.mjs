@@ -313,6 +313,7 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .plane{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform 5s linear;cursor:pointer}
 .plane.new{transition:none}.plane svg{width:44px;height:44px;display:block;fill:currentColor}
 .plane b{position:absolute;bottom:38px;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
+.plane b i{display:block;font-style:normal;font-weight:400;font-size:13px}
 .plane.dim{color:var(--mid);opacity:.6}.plane.dim svg{fill:none;stroke:currentColor;stroke-width:1.5}
 .plane.on b{font-weight:700;font-size:17px;bottom:48px}.plane.on::after{content:"";position:absolute;inset:0;border:2px solid var(--ink);border-radius:50%}
 .plane.edgeL b{left:0;transform:none}.plane.edgeR b{left:auto;right:0;transform:none}
@@ -341,7 +342,7 @@ input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;co
 <details><summary>Adjust the window</summary><form id="set"><label>Center, in compass degrees<input name="facing" type="number" min="0" max="359" required></label><label>Width of view, in degrees<input name="width" type="number" min="30" max="180" required></label><button class="act">Save</button><span>West is 270. If planes show up left of where you see them, lower the center.</span></form></details></footer>
 <script>
 const $=i=>document.getElementById(i),sky=$('sky');let S=null,pin=null,marked={},els={},missed=0;
-const MAXEL=60,yOf=el=>(1-(Math.sqrt(Math.min(MAXEL,Math.max(0,el))+.25)-.5)/(Math.sqrt(MAXEL+.25)-.5)*.86)*(sky.clientHeight-26);
+const MAXEL=60,yOf=el=>(1-(Math.sqrt(Math.min(MAXEL,Math.max(0,el))+.25)-.5)/(Math.sqrt(MAXEL+.25)-.5)*.8)*(sky.clientHeight-26);
 const xOf=off=>(off/S.settings.width+.5)*sky.clientWidth;
 const mi=n=>n<10?Math.round(n):Math.round(n/5)*5,ft=n=>n<5000?Math.round(n/100)*100:Math.round(n/1000)*1000;
 const num=n=>n.toLocaleString('en-US');
@@ -351,6 +352,7 @@ function doing(p){const r=p.route;
  if(p.phase==='departing')return r?'Just left EUG for '+r.destination.city:'Just left EUG';
  if(r)return r.origin.city+' to '+r.destination.city+(p.phase==='passing'?', passing over':'');
  return p.phase==='passing'?'Passing over':p.light?(p.eugNm<4?'Flying around EUG':'Flying locally'):'Flying nearby'}
+function caption(p){const r=p.route;return !r?'':p.phase==='arriving'?'from '+r.origin.city:'to '+r.destination.city}
 function where(p){const w=S.settings.width/2,q=p.off/w;
  const side=q<-.6?'far left':q<-.2?'left of center':q>.6?'far right':q>.2?'right of center':'straight out';
  const up=p.el<3?'just above the horizon':p.el<12?'low':p.el<35?'partway up':'high up';return 'Look '+side+', '+up}
@@ -373,6 +375,8 @@ function draw(){
  getHills();drawHills();
  const f=pick(),keep={},labels=[];
  const shown=S.planes.filter(p=>p.inWindow).sort((a,b)=>(b===f)-(a===f)||b.visible-a.visible);
+ const hits=(a,b)=>a[0]<b[1]&&b[0]<a[1]&&a[2]<b[3]&&b[2]<a[3];
+ const bodies=shown.map(p=>{const x=xOf(p.off),y=yOf(p.el);return [x-16,x+16,y-10,y+10]});
  for(const p of shown){keep[p.hex]=1;let e=els[p.hex];
   if(!e){e=els[p.hex]=el('button',null,'plane new');e.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><g><path d="M4 25q0-3 6-3h25l5-9h4l-1 13q-1 2-4 2H11q-7 0-7-3z"/><path d="M20 26h9l7 8h-4z"/></g></svg>';e.append(el('b'));e.onclick=()=>{pin=pin===p.hex?null:p.hex;draw()};sky.append(e);setTimeout(()=>e.classList.remove('new'),60)}
   const x=xOf(p.off),y=yOf(p.el);e.style.transform='translate('+x+'px,'+y+'px)';
@@ -380,11 +384,14 @@ function draw(){
   const right=p.across>=0,tilt=p.vr>400?10:p.vr<-400?-5:0;
   e.querySelector('g').setAttribute('transform',(right?'translate(48 0) scale(-1 1) ':'')+'rotate('+tilt+' 24 24) translate(24 24) scale('+(p.light?.6:p.miles>12?.72:.95)+') translate(-24 -24)');
   e.classList.toggle('dim',!p.visible);e.classList.toggle('on',p===f);
-  const wide=p.name.length*9+16,edge=x<wide/2?'L':x>sky.clientWidth-wide/2?'R':'';
+  const cap=caption(p),wide=Math.max(p.name.length*9,cap.length*7)+16,edge=x<wide/2?'L':x>sky.clientWidth-wide/2?'R':'';
   e.classList.toggle('edgeL',edge==='L');e.classList.toggle('edgeR',edge==='R');
   const lx=edge==='L'?x-22+wide/2:edge==='R'?x+22-wide/2:x;
-  const clash=labels.some(l=>Math.abs(l[0]-lx)<(l[2]+wide)/2&&Math.abs(l[1]-y)<40);
-  e.querySelector('b').textContent=clash?'':p.name;if(!clash)labels.push([lx,y,wide]);
+  // Drop the caption, then the name, when they'd land on something else.
+  const box=lines=>{const low=y-(p===f?26:16);return [lx-wide/2,lx+wide/2,low-lines*18,low]};
+  const full=cap&&!labels.some(l=>hits(l,box(2)))&&(p===f||!bodies.some(b=>hits(b,box(2))));
+  const named=full||!labels.some(l=>hits(l,box(1))),b=e.querySelector('b');
+  b.textContent=named?p.name:'';if(full)b.append(el('i',cap));if(named)labels.push(box(full?2:1));
   e.setAttribute('aria-label',p.name+', '+doing(p)+(p.visible?'':p.hill?', behind the hills':p.cloud?', above the clouds':', probably too far to see'))}
  for(const h in els)if(!keep[h]){els[h].remove();delete els[h]}
  const marks=$('marks');marks.textContent='';
