@@ -53,7 +53,6 @@ What makes that hard:
   - The reading is for the top edge of the device, so account for landscape. Metal stands and magnetic covers can throw it off.
 - Address lookup: the US Census geocoder is free, needs no key, and worked in a test.
 - Aerial photos: the USGS tiles are free but stop at zoom 16, too coarse to pick out a wall. Look for something sharper.
-- Airport list: OurAirports (https://ourairports.com/data/) has coordinates, elevation, and runways. The 700 US airports with scheduled service trim down to about 30 KB, small enough to ship with the script.
 
 ## Open questions
 
@@ -66,12 +65,14 @@ What makes that hard:
 
 ## Settled
 
+- 2026-12-24: When two airports are equally likely and there's no route to settle it, name neither.
+- 2026-12-24: Your own airport goes by its code ("Landing at EUG"). Others go by city ("Landing at Burbank"), unless two share one.
 - 2026-12-24: Route sources and the landing and departure guesses have to work at most domestic airports, not only EUG. Check changes against LAX, SEA, EUG, XNA, and STS.
 - 2026-12-24: Don't explain in words what the window view and map already show, such as where a plane is. Save the words for facts about the plane, and for why you can't see it.
 - 2026-12-24: No buttons for marking planes right, wrong, or not seen. A viewer can't know a plane is the wrong one, and "can't see it" isn't worth the space. Adjust the "easy to spot" limits by hand when they seem off.
 - 2026-12-24: The house sits where the wedge's edges reach the window view's bottom corners, so the map leads into the view. The map is turned to match the window, with north wherever it falls.
 - 2026-12-24: Publicity shots come from the demo, which is set in Salt Lake City.
-- 2026-12-23: The home location lives in plane-window-settings.json, outside the repo. The feeds are searched around the airport, so they don't receive it either.
+- 2026-12-23: The home location lives in plane-window-settings.json, outside the repo. The feeds are searched around the airport, or a rounded-off point when none is near, so they don't receive it either.
 - 2026-12-23: MIT license, public repo.
 - 2026-12-23: The project lives in ~/Projects/plane-window.
 
@@ -86,12 +87,13 @@ What makes that hard:
 
 - Positions: adsb.fi, falling back to adsb.lol. No key needed. Polled every 5 seconds with the page open, every 15 without.
 - Routes: the Virtual Radar Server list hosted by adsb.lol, then adsbdb, looked up by flight number. The first lists every leg and is kept current. adsbdb supplies airline names, but its routes are often old: on 2026-12-24 it had a usable route for 4 of 37 airline flights at EUG, against 32 with both. ADS-B doesn't broadcast origin or destination, and the table goes stale, so the script checks each route against the plane's movement.
-- Cloud base: the EUG weather report from aviationweather.gov, every 10 minutes, or a minute after a failure.
+- Airports: `airports.json`, 929 US airports with a runway of 4,000 feet or more, built by `build-airports.mjs` from OurAirports. The altitude corrections come from the National Geodetic Survey, which gave wrong answers when asked for several at once, so the script asks one at a time.
+- Cloud base: the nearest weather report from aviationweather.gov, every 10 minutes, or a minute after a failure.
 - Some small planes may not broadcast ADS-B at all, and won't appear.
 
 ### Files it creates
 
-- `plane-window-settings.json`: the home location, plus the window center and width saved from the page.
+- `plane-window-settings.json`: the home location (height is optional), plus the window center and width saved from the page.
 - `plane-window-skyline.json`: the hills around the house, worked out once by `terrain.mjs` from public elevation maps. Bare ground only.
 - `plane-window-log.csv`: a `crossed` row when a plane enters the window, a `spottable` row when it should be easy to see (close enough, below the clouds, not behind a hill), an `overhead` row when one flies over, at its closest.
 
@@ -101,6 +103,7 @@ What makes that hard:
 
 ## Done
 
+- [x] 2026-12-24: Work everything out from a location and a heading: airports, ground height, altitude correction, weather station, and search area. Checked on live traffic at LAX, SEA, XNA, and STS. EUG had only planes passing over.
 - [x] 2026-12-24: Write down where the project is headed.
 - [x] 2026-12-24: Stop calling a plane ours when it's using a neighboring airport. Checked on live traffic at LAX.
 - [x] 2026-12-24: Move the headline to the top of the map, next to the window view, and let the map show behind the footer.

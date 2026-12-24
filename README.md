@@ -4,7 +4,7 @@ Names the planes you can see out of one particular window. It draws the sky from
 
 Below the sky is a map from above, turned so the way you look is up. The light wedge is what the window sees, and it opens into the picture above it. Planes outside the wedge are the ones you can hear or miss. An outlined plane is in the right direction, but too far away, too low, behind a hill, or above the clouds. Tap any plane to read about it, and tap it again to deselect it.
 
-It's built for Eugene, Oregon, and its airport, EUG, but you can point it at another airport.
+It started in Eugene, Oregon, but it works across the US. Tell it where you are and which way your window looks, and it works out the rest: the airports around you, the ground height, the hills, the weather station, and where to search for planes. It works with several airports nearby, or none.
 
 ## Try it
 
@@ -19,7 +19,7 @@ Open the address it prints. The demo uses made-up planes, seen from the Utah Sta
 ## Use it for your window
 
 1. Copy `plane-window-settings.example.json` to `plane-window-settings.json`.
-2. Put in your latitude, longitude, and elevation in feet. Do the same for the airport you want to watch, or delete `airport` to use EUG. `geoidFt` corrects satellite altitudes to sea level: put in how many feet the geoid sits below the ellipsoid there. Set `facing` to the compass direction your window looks and `width` to how many degrees you can see across.
+2. Put in your latitude and longitude. Set `facing` to the compass direction your window looks and `width` to how many degrees you can see across. The ground height comes from public elevation maps. If you're well above the ground, add `elevFt` to `home` with your height above sea level in feet.
 3. Run `node plane-window.mjs` and open the address on any device on the same network.
 
 If planes show up to one side of where you see them, open "Adjust the view" on the page. The slider there sets how much of the screen the window view gets, and each device keeps its own setting. "Line up the window with the map" puts each plane straight above its place on the map, which squeezes the middle of the view and stretches the sides.
@@ -32,6 +32,8 @@ Run `npm run dev`. When you save a change to the code, the server restarts and a
 
 ## Keep your location private
 
+The plane feeds never receive your location. They get the airport's, or a point rounded to a quarter of a degree.
+
 Your settings file, the log (`plane-window-log.csv`), and the saved skyline (`plane-window-skyline.json`) all reveal where you live. Git ignores them. A screenshot of the page can give it away too, since it shows your hills, how far off each plane is, and where the airport lies from your house. Take screenshots to share from the demo.
 
 ## Where the data comes from
@@ -39,6 +41,7 @@ Your settings file, the log (`plane-window-log.csv`), and the saved skyline (`pl
 - Plane positions: [adsb.fi](https://adsb.fi), or [adsb.lol](https://adsb.lol) if that fails. adsb.fi's data is for personal, non-commercial use.
 - Routes: the [Virtual Radar Server list](https://github.com/vradarserver/standing-data) (VRS), hosted by adsb.lol, then [adsbdb](https://www.adsbdb.com), which also supplies airline names. Planes don't broadcast where they're going, and route tables go stale, so the script hides any route the plane's own movement contradicts.
 - Hills: the public [terrain tiles on AWS](https://registry.opendata.aws/terrain-tiles/), fetched once per location. They show bare ground, without trees or buildings.
+- Airports: [OurAirports](https://ourairports.com/data/), with altitude corrections from the [National Geodetic Survey](https://geodesy.noaa.gov/). They ship in `airports.json`, and `build-airports.mjs` refreshes it.
 - Cloud base: [aviationweather.gov](https://aviationweather.gov).
 
 Run one copy at a time. Two can trip adsb.fi's rate limit.

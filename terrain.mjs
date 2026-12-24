@@ -85,6 +85,16 @@ export async function buildSkyline(home) {
   return { home, step: STEP, bands };
 }
 
+// How high the ground is at a spot, in feet above sea level.
+export async function groundFt(spot) {
+  const z = 14, [x, y] = pixel(spot.lat, spot.lon, z);
+  return Math.round((await getTile(`${z}/${x >> 8}/${y >> 8}`)).feet(x & 255, y & 255));
+}
+
+export function savedSkyline({ lat, lon }, file) {
+  try { const s = JSON.parse(fs.readFileSync(file, 'utf8')); return s.home.lat === lat && s.home.lon === lon ? s : null; } catch { return null; }
+}
+
 // Reads the saved skyline, or builds it if there isn't one for this location.
 export async function skyline(home, file) {
   try { const s = JSON.parse(fs.readFileSync(file, 'utf8')); if (JSON.stringify(s.home) === JSON.stringify(home) && s.step === STEP) return s; } catch {}

@@ -22,17 +22,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { skyline, hillsBefore } from './terrain.mjs';
+import { skyline, savedSkyline, groundFt, hillsBefore } from './terrain.mjs';
 
-// The airport to watch, unless the settings file names another one.
-// geoidFt is how many feet above sea level the satellite altitude reference sits there.
-const EUG = { iata: 'EUG', icao: 'KEUG', city: 'Eugene', lat: 44.1232, lon: -123.2188, elevFt: 374, geoidFt: 72 };
 const PORT = Number(process.env.PORT || 8765);
 const RADIUS_NM = 40;
+const MAP_MILES = 46;       // how far out the map goes
 const DEMO = process.argv.includes('--demo');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SETTINGS_FILE = path.join(HERE, 'plane-window-settings.json');
 const EXAMPLE_FILE = path.join(HERE, 'plane-window-settings.example.json');
+// US airports with a runway long enough for jets. build-airports.mjs makes it.
+const AIRPORTS = JSON.parse(fs.readFileSync(path.join(HERE, 'airports.json'), 'utf8'));
 const LOG_FILE = path.join(HERE, DEMO ? 'plane-window-demo-log.csv' : 'plane-window-log.csv');
 
 // ---------- your location ----------
@@ -44,19 +44,9 @@ const readSettings = file => {
   }
 };
 const saved = readSettings(SETTINGS_FILE);
-const hasHome = [saved.home?.lat, saved.home?.lon, saved.home?.elevFt].every(Number.isFinite);
+const hasHome = [saved.home?.lat, saved.home?.lon].every(Number.isFinite);
 // The demo never uses your location, so its screenshots are safe to share. It runs from the viewpoint in the example file.
 const base = DEMO || !hasHome ? readSettings(EXAMPLE_FILE) : saved;
-export const AIRPORT = { ...EUG, ...base.airport };
-const HOME = base.home ?? { lat: AIRPORT.lat, lon: AIRPORT.lon, elevFt: AIRPORT.elevFt };
-
-let hills = null;           // null until the maps arrive; the page works without them, and adds them when they do
-async function loadHills() {
-  const file = path.join(HERE, DEMO ? 'plane-window-skyline-demo.json' : 'plane-window-skyline.json');
-  try { hills = await skyline(HOME, file); }
-  catch (e) { console.error('No hills yet, trying again in a minute:', e.message); setTimeout(loadHills, 6e4); }
-}
-
 // ---------- geometry ----------
 const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
 const FT_PER_NM = 6076.12;
@@ -88,6 +78,35 @@ function sunAltitude(date, lat, lon) {
   return deg(Math.asin(Math.sin(rad(lat)) * Math.sin(dec) + Math.cos(rad(lat)) * Math.cos(dec) * Math.cos(lst - ra)));
 }
 
+// ---------- what's around you ----------
+// Everything else follows from where you are: the airports, the weather station, and where to search for planes.
+export function lookAround(home) {
+  const all = AIRPORTS.map(a => ({ ...a, miles: distNm(home, a) * 1.15078, az: bearing(home, a) })).sort((a, b) => a.miles - b.miles);
+  const near = all.filter(a => a.miles <= MAP_MILES);
+  const main = near.find(a => a.served) ?? near[0] ?? null;
+  // Your own airport goes by its code. The rest go by city, unless two share one.
+  for (const a of near) a.label = a === main || near.some(b => b !== a && b.city === a.city) ? a.iata : a.city;
+  // The feeds never receive your location. They get the airport's, or a point rounded to a quarter of a degree.
+  const round = d => Math.round(d * 4) / 4;
+  const center = main?.miles <= 25 ? { lat: main.lat, lon: main.lon } : { lat: round(home.lat), lon: round(home.lon) };
+  // Not every airport reports the weather, so ask for a few and use the nearest that answers.
+  return { near, main, center, stations: all.slice(0, 5), geoidFt: all.find(a => a.geoidFt != null).geoidFt };
+}
+const HOME = { ...base.home };
+const AROUND = lookAround(HOME);
+const elevKnown = Number.isFinite(HOME.elevFt);
+if (!elevKnown) HOME.elevFt = AROUND.stations[0].elevFt;     // close enough until the maps arrive
+const groundLevel = () => AROUND.main?.elevFt ?? HOME.elevFt;
+
+let hills = null;           // null until the maps arrive; the page works without them, and adds them when they do
+async function loadHills() {
+  const file = path.join(HERE, DEMO ? 'plane-window-skyline-demo.json' : 'plane-window-skyline.json');
+  try {
+    if (!elevKnown) HOME.elevFt = savedSkyline(HOME, file)?.home.elevFt ?? await groundFt(HOME);
+    hills = await skyline(HOME, file);
+  } catch (e) { console.error('No hills yet, trying again in a minute:', e.message); setTimeout(loadHills, 6e4); }
+}
+
 // ---------- naming ----------
 const TYPES = { E75L: 'Embraer E175', E75S: 'Embraer E175', E170: 'Embraer E170', CRJ2: 'CRJ200', CRJ7: 'CRJ700', CRJ9: 'CRJ900',
   B737: 'Boeing 737-700', B738: 'Boeing 737-800', B739: 'Boeing 737-900', B38M: 'Boeing 737 MAX 8', B39M: 'Boeing 737 MAX 9',
@@ -112,29 +131,97 @@ const isAirline = cs => /^[A-Z]{3}\d/.test(cs || '');
 const shortAirline = n => n.replace(/ (Air Lines|Airlines|Airways|Air)$/i, m => /^ air$/i.test(m) ? m : '');
 
 // ---------- working out what a plane is doing ----------
-const memory = new Map();   // hex -> { phase, seen, inWindow }
+const memory = new Map();   // hex -> { phase, airport, seen, inWindow }
+// The plane as one airport sees it.
+export const viewFrom = (p, airport) => ({ ...p, airport, airportNm: distNm(p, airport), agl: p.msl - airport.elevFt,
+  closing: p.gs * Math.cos(rad(p.track - bearing(p, airport))) });
+
 export function phaseOf(p, prev) {
   // Training flights circle the airport, so climbing or descending there says little about intent.
-  if (p.light && p.eugNm < 4) return 'nearby';
+  if (p.light && p.airportNm < 4) return 'nearby';
   // Low and far out means it's using some other airport.
-  const ours = p.agl > (p.eugNm - 6) * 100;
-  if (ours && p.vr > 250 && p.agl < p.eugNm * 900 + 2500 && p.agl < 15000 && (p.closing < 0 || p.eugNm < 3)) return 'departing';
-  if (ours && p.vr < -150 && p.agl < p.eugNm * 500 + 2500 && p.closing > 0.2 * p.gs) return 'arriving';
+  const ours = p.agl > (p.airportNm - 6) * 100;
+  if (ours && p.vr > 250 && p.agl < p.airportNm * 900 + 2500 && p.agl < 15000 && (p.closing < 0 || p.airportNm < 3)) return 'departing';
+  if (ours && p.vr < -150 && p.agl < p.airportNm * 500 + 2500 && p.closing > 0.2 * p.gs) return 'arriving';
   // A plane on downwind or levelled off is still doing whatever it was doing a minute ago.
-  if (prev === 'arriving' && p.vr < 300 && p.eugNm < 25) return 'arriving';
-  if (prev === 'departing' && p.vr > -300 && p.eugNm < 40) return 'departing';
+  if (prev === 'arriving' && p.vr < 300 && p.airportNm < 25) return 'arriving';
+  if (prev === 'departing' && p.vr > -300 && p.airportNm < 40) return 'departing';
   return p.agl > 15000 ? 'passing' : 'nearby';
 }
+
+// Is it lined up with one of this airport's runways, at about the right height to land? Returns how far off
+// the centerline it is, in nautical miles, or null if it isn't lined up.
+export function offCenterline(p, airport) {
+  const x = Math.sin(rad(bearing(airport, p))) * distNm(airport, p), y = Math.cos(rad(bearing(airport, p))) * distNm(airport, p);
+  const agl = p.msl - airport.elevFt;
+  let best = null;
+  for (const [ax, ay, bx, by] of airport.runways) for (const [tx, ty, ex, ey] of [[ax, ay, bx, by], [bx, by, ax, ay]]) {
+    const course = Math.atan2(ex - tx, ey - ty), dx = x - tx / FT_PER_NM, dy = y - ty / FT_PER_NM;
+    const back = -(dx * Math.sin(course) + dy * Math.cos(course)), aside = Math.abs(dx * Math.cos(course) - dy * Math.sin(course));
+    if (back < 0 || back > 12 || aside > 0.25 + 0.04 * back || Math.abs(angleDiff(p.track, deg(course))) > 12) continue;
+    if (agl > back * 420 + 500 || agl < back * 200 - 400) continue;       // a normal descent is about 320 feet a mile
+    if (best == null || aside < best) best = aside;
+  }
+  return best;
+}
+
 // Route tables are keyed by flight number and go stale. Only show a route the plane's own movement supports.
-export function checkRoute(r, p, phase) {
+const touches = (leg, airports) => airports.some(a => a.icao === leg.origin.icao || a.icao === leg.destination.icao);
+export function checkRoute(r, p, phase, airports = AROUND.near) {
   if (!r) return null;
   const from = r.origin, to = r.destination;
-  if (phase === 'arriving') return to.icao === AIRPORT.icao ? r : null;
-  if (phase === 'departing') return from.icao === AIRPORT.icao ? r : null;
-  if (p.agl < 10000 && p.eugNm < 15 && to.icao !== AIRPORT.icao && from.icao !== AIRPORT.icao) return null;
+  if (phase === 'arriving') return to.icao === p.airport.icao ? r : null;
+  if (phase === 'departing') return from.icao === p.airport.icao ? r : null;
+  if (p.agl < 10000 && p.airportNm < 15 && !touches(r, airports)) return null;
   const whole = distNm(from, to);
   if (whole < 1 || (distNm(from, p) + distNm(p, to)) / whole > 1.2) return null;
   return Math.cos(rad(p.track - bearing(p, to))) > 0.3 ? r : null;
+}
+// One flight number can cover several legs, like New York to Chicago to Eugene. Find the one this plane is flying.
+export const currentLeg = (legs, p, phase, airports) => legs.find(leg => checkRoute(leg, p, phase, airports)) ?? null;
+
+// Which airport is it using, if any? Where airports crowd together, a plane landing at one looks like it's landing
+// at the next, so this goes from the surest evidence to the weakest, and says neither when it can't tell.
+export function workOut(p, prev, legs, airports = AROUND.near) {
+  let views = airports.map(a => viewFrom(p, a)).sort((a, b) => a.airportNm - b.airportNm);
+  const nearest = views[0], here = nearest ?? p;
+  if (p.light && nearest?.airportNm < 4) views = [nearest];
+  const fits = views.map(v => ({ ...v, phase: phaseOf(v, prev?.airport === v.airport.icao ? prev.phase : null) }))
+    .filter(v => v.phase === 'arriving' || v.phase === 'departing');
+  const using = (v, phase = v.phase) => ({ phase, airport: v.airport, airportNm: v.airportNm, route: currentLeg(legs, v, phase, airports) });
+  const neither = route => ({ phase: p.agl > 15000 ? 'passing' : 'nearby', airport: null, airportNm: nearest?.airportNm ?? null, route });
+
+  const [final] = fits.filter(v => v.phase === 'arriving' && offCenterline(v, v.airport) != null)
+    .sort((a, b) => offCenterline(a, a.airport) - offCenterline(b, b.airport));
+  if (final?.airportNm < 6) return using(final);
+  const listed = fits.find(v => currentLeg(legs, v, v.phase, airports));
+  if (listed) return using(listed);
+  // Planes turn every which way near an airport. Climbing or descending close in, on a route that uses it, settles it.
+  const climbing = p.vr > 250, sinking = p.vr < -150;
+  for (const v of views) {
+    if (v.agl < (v.airportNm - 6) * 100) continue;
+    const into = currentLeg(legs, v, 'arriving', airports), outOf = currentLeg(legs, v, 'departing', airports);
+    if (outOf && climbing && v.agl < 15000 && v.airportNm < 40) return using(v, 'departing');
+    if (into && v.airportNm < 25 && (sinking ? v.agl < 10000 : !climbing && !outOf && v.agl < 5000)) return using(v, 'arriving');
+  }
+  // Still high or level, but headed for an airport it's listed as flying to.
+  const inbound = !fits.some(v => v.phase === 'departing') && p.agl < 25000 &&
+    views.find(v => v.closing > 0.5 * p.gs && currentLeg(legs, v, 'arriving', airports));
+  if (inbound) return using(inbound, 'arriving');
+  if (final) return using(final);
+  // Listed for airports that aren't here, and moving to match.
+  if (!legs.some(leg => touches(leg, airports))) {
+    const elsewhere = currentLeg(legs, here, 'passing', airports);
+    if (elsewhere) return neither(elsewhere);
+  }
+  // No route to go by. Keep to what we said before, or say so if only one airport makes sense.
+  const kept = fits.find(v => prev?.airport === v.airport.icao && prev.phase === v.phase);
+  if (kept) return using(kept);
+  // Airliners use airports with airline service, and a plane listed at one local airport isn't using another.
+  const likely = fits.filter(v => (!p.big || v.airport.served) && !legs.some(leg => touches(leg, airports) && !touches(leg, [v.airport])));
+  const leaving = likely.every(v => v.phase === 'departing') && likely[0]?.airportNm < 4 && likely[1]?.airportNm > likely[0].airportNm * 1.5;
+  if (likely.length === 1 || leaving) return using(likely[0]);
+  return neither(fits.length ? null : currentLeg(legs, here, 'nearby', airports));
 }
 
 // Close enough and low enough that you'd hear it and wonder what it was, whichever way it's going.
@@ -156,20 +243,7 @@ export function sight(p, width) {
   return { inWindow, low, visible: inWindow && !low && !p.cloud && !p.far && !p.hill };
 }
 // Most planes say when they're on the ground. This catches the ones that don't.
-export const hasLanded = (altitude, p) => altitude === 'ground' || (p.eugNm < 3 && p.agl < 150 && p.gs < 40);
-
-// One flight number can cover several legs, like New York to Chicago to Eugene. Find the one this plane is flying.
-export function currentLeg(legs, p, phase) {
-  for (const leg of legs) if (checkRoute(leg, p, phase)) return leg;
-  return null;
-}
-
-// Where airports crowd together, a plane landing at one looks like it's landing at the next.
-// If none of its legs use our airport, but one fits how it's moving, it's on that leg instead.
-export function legElsewhere(legs, p) {
-  if (legs.some(leg => [leg.origin.icao, leg.destination.icao].includes(AIRPORT.icao))) return null;
-  return currentLeg(legs, p, 'passing');
-}
+export const hasLanded = (altitude, p) => altitude === 'ground' || (p.airportNm < 3 && p.agl < 150 && p.gs < 40);
 
 // ---------- outside data ----------
 async function getJson(url) {
@@ -177,10 +251,9 @@ async function getJson(url) {
   if (!res.ok) { const e = new Error('HTTP ' + res.status); e.status = res.status; throw e; }
   return res.json();
 }
-// Search around the airport, so the feeds never receive your location.
 const FEEDS = [
-  { name: 'adsb.fi', url: `https://opendata.adsb.fi/api/v3/lat/${AIRPORT.lat}/lon/${AIRPORT.lon}/dist/${RADIUS_NM}` },
-  { name: 'adsb.lol', url: `https://api.adsb.lol/v2/point/${AIRPORT.lat}/${AIRPORT.lon}/${RADIUS_NM}` },
+  { name: 'adsb.fi', url: `https://opendata.adsb.fi/api/v3/lat/${AROUND.center.lat}/lon/${AROUND.center.lon}/dist/${RADIUS_NM}` },
+  { name: 'adsb.lol', url: `https://api.adsb.lol/v2/point/${AROUND.center.lat}/${AROUND.center.lon}/${RADIUS_NM}` },
 ];
 // Two route tables. The Virtual Radar Server list, hosted by adsb.lol, is kept current and lists every leg.
 // adsbdb's routes are often out of date, but it knows the airlines' names and some flights the list lacks.
@@ -212,11 +285,14 @@ function routeFor(cs) {
 }
 let weather = null;
 async function pollWeather() {
-  if (DEMO) { weather = { ceiling: 4500, visMi: 10, at: Date.now() }; return true; }
+  if (DEMO) { weather = { ceiling: 4500, visMi: 10, elevFt: groundLevel(), at: Date.now() }; return true; }
   try {
-    const m = (await getJson('https://aviationweather.gov/api/data/metar?ids=' + AIRPORT.icao + '&format=json'))[0];
+    const reports = await getJson('https://aviationweather.gov/api/data/metar?ids=' + AROUND.stations.map(a => a.icao).join(',') + '&format=json');
+    const station = AROUND.stations.find(a => reports.some(m => m.icaoId === a.icao));
+    if (!station) throw new Error('no station nearby is reporting');
+    const m = reports.find(m => m.icaoId === station.icao);
     const lids = (m.clouds || []).filter(c => ['BKN', 'OVC', 'OVX', 'VV'].includes(c.cover) && c.base != null).map(c => c.base);
-    weather = { ceiling: lids.length ? Math.min(...lids) : null, visMi: parseFloat(m.visib) || 10, at: Date.now() };
+    weather = { ceiling: lids.length ? Math.min(...lids) : null, visMi: parseFloat(m.visib) || 10, elevFt: station.elevFt, at: Date.now() };
   } catch (e) {
     console.error('No weather report, trying again in a minute:', e.message);
     if (weather && Date.now() - weather.at > 2 * 36e5) weather = null;
@@ -265,30 +341,28 @@ let lastViewer = 0, lastSeen = null;
 export function describe(a) {
   if (a.lat == null || a.lon == null || a.alt_baro === 'ground' || (a.seen_pos ?? 0) > 60) return null;
   // Geometric altitude is measured from the ellipsoid, not from sea level.
-  const msl = a.alt_geom != null ? a.alt_geom + AIRPORT.geoidFt : a.alt_baro;
+  const msl = a.alt_geom != null ? a.alt_geom + AROUND.geoidFt : a.alt_baro;
   if (msl == null) return null;
   const pos = { lat: a.lat, lon: a.lon };
   const gs = a.gs ?? 0, track = a.track ?? 0, vr = a.baro_rate ?? a.geom_rate ?? 0;
-  const eugNm = distNm(pos, AIRPORT), nm = distNm(HOME, pos);
   const p = { ...pos, hex: a.hex, callsign: (a.flight || '').trim(), reg: a.r || '', type: typeName(a), kind: kindOf(a), light: isLight(a) || kindOf(a) === 'heli',
-    msl, agl: msl - AIRPORT.elevFt, gs, track, vr, eugNm, closing: gs * Math.cos(rad(track - bearing(pos, AIRPORT))),
-    az: bearing(HOME, pos), el: elevation(HOME, pos, msl), miles: nm * 1.15078 };
-  if (hasLanded(a.alt_baro, p)) return null;
+    big: /^A[345]$/.test(a.category || ''), msl, agl: msl - groundLevel(), gs, track, vr,
+    az: bearing(HOME, pos), el: elevation(HOME, pos, msl), miles: distNm(HOME, pos) * 1.15078 };
+  if (AROUND.near.some(airport => hasLanded(a.alt_baro, viewFrom(p, airport)))) return null;
   const mem = memory.get(a.hex) || {};
-  p.phase = phaseOf(p, mem.phase);
   const raw = isAirline(p.callsign) ? routeFor(p.callsign) : null;
-  p.route = currentLeg(raw?.legs ?? [], p, p.phase);
-  const inbound = raw?.legs.find(leg => leg.destination.icao === AIRPORT.icao);
-  if (!p.route && p.phase !== 'departing' && inbound && p.closing > 0.5 * gs && p.agl < 25000) { p.phase = 'arriving'; p.route = inbound; }
-  const elsewhere = !p.route && ['arriving', 'departing'].includes(p.phase) && legElsewhere(raw?.legs ?? [], p);
-  if (elsewhere) { p.phase = p.agl > 15000 ? 'passing' : 'nearby'; p.route = elsewhere; }
+  const { airport, ...doing } = workOut(p, mem, raw?.legs ?? []);
+  Object.assign(p, doing);
+  p.at = airport?.label;
+  if (airport) p.agl = msl - airport.elevFt;     // neighboring airports can differ by hundreds of feet
+  if (p.light && !airport && p.airportNm != null && p.airportNm < 4) p.around = AROUND.near.reduce((a, b) => distNm(p, b) < distNm(p, a) ? b : a).label;
   const num = p.callsign.match(/^[A-Z]{3}(\d+)/)?.[1];
   p.name = raw?.airline && num ? `${shortAirline(raw.airline)} ${num}` : isAirline(p.callsign) ? p.callsign : p.type;
   p.named = isAirline(p.callsign);
-  if (p.phase === 'arriving') p.etaMin = Math.max(1, Math.round(eugNm * 1.15 / Math.max(gs, 60) * 60));
+  if (p.phase === 'arriving') p.etaMin = Math.max(1, Math.round(p.airportNm * 1.15 / Math.max(gs, 60) * 60));
   // Will you actually see it?
   p.off = angleDiff(p.az, settings.facing);
-  p.cloud = weather?.ceiling != null && p.agl > weather.ceiling;
+  p.cloud = weather?.ceiling != null && msl - weather.elevFt > weather.ceiling;
   const reach = Math.min(p.light ? 6 : a.category === 'A2' ? 12 : 22, weather?.visMi >= 10 || !weather ? 99 : weather.visMi);
   p.far = Math.hypot(p.miles, p.agl / 5280) > reach;
   p.hill = p.el < hillsBefore(hills, p.az, p.miles);
@@ -296,7 +370,7 @@ export function describe(a) {
   p.overhead = isOverhead(p);
   if (p.phase === 'passing') p.overMin = minutesToOver(p);
   p.across = Math.sin(rad(track - p.az));     // + moves right as you see it
-  memory.set(a.hex, { ...mem, phase: p.phase, seen: Date.now() });
+  memory.set(a.hex, { ...mem, phase: p.phase, airport: airport?.icao, seen: Date.now() });
   return p;
 }
 // People ask "what was that?" after the noise, so remember each plane that flies over for a while.
@@ -358,10 +432,10 @@ async function loop() {
 // ---------- demo ----------
 const t0 = Date.now();
 function demoPlanes() {
-  const s = (Date.now() - t0) / 1000 + 20, { lat, lon, elevFt } = AIRPORT;
+  const s = (Date.now() - t0) / 1000 + 20, { icao, iata, city, lat, lon, elevFt } = AROUND.main;
   const go = (lat, lon, track, gs, sec) => ({ lat: lat + gs * sec / 3600 / 60 * Math.cos(rad(track)), lon: lon + gs * sec / 3600 / 60 * Math.sin(rad(track)) / Math.cos(rad(lat)), track, gs });
   const place = (icao, iata, city, lat, lon) => ({ icao, iata, city, lat, lon });
-  const E = place(AIRPORT.icao, AIRPORT.iata, AIRPORT.city, AIRPORT.lat, AIRPORT.lon);
+  const E = place(icao, iata, city, lat, lon);
   const far = { at: Date.now(), ttl: 1e12 };
   routes.set('TST101', { ...far, route: { airline: 'Example Airlines', legs: [{ origin: place('KSFO', 'SFO', 'San Francisco', 37.62, -122.38), destination: E }] } });
   routes.set('TST202', { ...far, route: { airline: 'Sample Air', legs: [{ origin: E, destination: place('KDEN', 'DEN', 'Denver', 39.86, -104.67) }] } });
@@ -381,8 +455,8 @@ function demoPlanes() {
 // ---------- web server ----------
 const readBody = req => new Promise((ok, no) => { let b = ''; req.on('data', d => { b += d; if (b.length > 2000) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(b)); req.on('error', no); });
 function snapshot() {
-  return { ...state, now: Date.now(), settings, airport: AIRPORT.iata, version: PAGE_VERSION, hasHills: !!hills, weather, tally, lastSeen, flyover: flyover(), airportMiles: distNm(HOME, AIRPORT) * 1.15078, demo: DEMO,
-    airportOff: angleDiff(bearing(HOME, AIRPORT), settings.facing), night: sunAltitude(Date.now(), HOME.lat, HOME.lon) < -4 };
+  return { ...state, now: Date.now(), settings, airports: AROUND.near.map(a => ({ iata: a.iata, label: a.label, served: a.served, runways: a.runways, miles: a.miles, off: angleDiff(a.az, settings.facing) })), version: PAGE_VERSION, hasHills: !!hills, weather, tally, lastSeen, flyover: flyover(), demo: DEMO,
+    night: sunAltitude(Date.now(), HOME.lat, HOME.lon) < -4 };
 }
 const server = http.createServer(async (req, res) => {
   const send = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };
@@ -419,8 +493,8 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 #marks{position:absolute;inset:0 0 auto;height:30px;font-size:14px;color:var(--mid);overflow:hidden}
 #marks span{position:absolute;top:5px;transform:translateX(-50%);white-space:nowrap}
 /* The triangle's point marks the airport; the label hangs beside it. */
-#marks .eug{color:var(--ink);font-weight:600;transform:none;padding-left:10px}
-#marks .eug::before{content:"";position:absolute;left:-6px;top:4px;border:solid transparent;border-width:0 6px 10px;border-bottom-color:var(--ink)}
+#marks .field{color:var(--ink);font-weight:600;transform:none;padding-left:10px}
+#marks .field::before{content:"";position:absolute;left:-6px;top:4px;border:solid transparent;border-width:0 6px 10px;border-bottom-color:var(--ink)}
 .plane{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform 5s linear;cursor:pointer}
 .plane.new,.still .plane,.still .blip{transition:none}.plane svg{width:44px;height:44px;display:block;fill:currentColor}
 .plane b{position:absolute;bottom:38px;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
@@ -434,6 +508,7 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .night #map{--mid:#a0a9a5}
 #ground .view{fill:var(--paper)}#ground .ring{fill:none;stroke:var(--mid);stroke-opacity:.45;stroke-dasharray:2 4}
 #ground .runway{stroke:var(--ink);stroke-width:2.5}#ground .airport{fill:var(--ink);font-weight:600;font-size:14px}
+#ground .minor{opacity:.55}#ground .minor .airport{font-weight:400;font-size:12px}
 .blip{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform 5s linear;cursor:pointer}
 .blip.new{transition:none}.blip svg{position:absolute;inset:9px;width:26px;height:26px;fill:currentColor}
 .blip b{position:absolute;left:38px;top:4px;text-align:left;white-space:nowrap;font-weight:500;font-size:13px;line-height:1.2}.blip.flip b{left:auto;right:38px;text-align:right}
@@ -474,11 +549,11 @@ const mi=n=>n<10?Math.round(n):Math.round(n/5)*5,ft=n=>n<5000?Math.round(n/100)*
 const num=n=>n.toLocaleString('en-US');
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 function doing(p){const r=p.route,pass=p.overMin==null?'passing by':'passing over'+(p.overMin?' in about '+p.overMin+' min':'');
- if(p.phase==='arriving')return (r?'From '+r.origin.city+', landing':'Landing')+' at '+S.airport+' in about '+p.etaMin+' min';
- if(p.phase==='departing')return 'Just left '+S.airport+(r?' for '+r.destination.city:'');
+ if(p.phase==='arriving')return (r?'From '+r.origin.city+', landing':'Landing')+' at '+p.at+' in about '+p.etaMin+' min';
+ if(p.phase==='departing')return 'Just left '+p.at+(r?' for '+r.destination.city:'');
  if(r)return r.origin.city+' to '+r.destination.city+(p.phase==='passing'?', '+pass:'');
- return p.phase==='passing'?pass[0].toUpperCase()+pass.slice(1):p.light?(p.eugNm<4?'Flying around '+S.airport:'Flying locally'):'Flying nearby'}
-// Our airport is the other end for planes landing or leaving, so only planes flying past need both cities.
+ return p.phase==='passing'?pass[0].toUpperCase()+pass.slice(1):p.light?(p.around?'Flying around '+p.around:'Flying locally'):'Flying nearby'}
+// A local airport is the other end for planes landing or leaving, so only planes flying past need both cities.
 function caption(p){const r=p.route;return !r?'':p.phase==='arriving'?'from '+r.origin.city:p.phase==='departing'?'to '+r.destination.city:r.origin.city+' to '+r.destination.city}
 function best(){const v=S.planes.filter(p=>p.visible);
  // A plane right over the house beats anything in the window, during and for a few minutes after.
@@ -526,13 +601,16 @@ function drawMap(f){
  // Most of what matters is within 10 miles, so near distances get more room than far ones. Directions stay true.
  const out=mi=>Math.max(cx,300)*Math.pow(mi/46,.65);   // the feeds are searched to 46 miles
  const at=(off,mi)=>[cx+out(mi)*Math.sin(off*rad),cy-out(mi)*Math.cos(off*rad)*flat];
- const far=w+h,[lx,ly]=[cx-far*Math.sin(half),cy-far*Math.cos(half)*flat],[ax,ay]=at(S.airportOff,S.airportMiles);
+ const far=w+h,[lx,ly]=[cx-far*Math.sin(half),cy-far*Math.cos(half)*flat];
  let g='<path class="view" d="M'+cx+' '+cy+'L'+lx+' '+ly+'L'+lx+' '+-far+'L'+(w-lx)+' '+-far+'L'+(w-lx)+' '+ly+'Z"/>';
  for(const mi of [2,5,10,20,40])g+='<ellipse class="ring" cx="'+cx+'" cy="'+cy+'" rx="'+out(mi)+'" ry="'+out(mi)*flat+'"/><text x="'+(cx+out(mi)+4)+'" y="'+(cy+14)+'">'+mi+' mi</text>';
- g+='<g transform="translate('+ax+' '+ay+') scale(1 '+flat+') rotate('+-S.settings.facing+')"><path class="runway" d="M-3-9V7M3-7V9"/></g><text class="airport" x="'+(ax+12)+'" y="'+(ay+5)+'"></text>';
+ // Runways as they lie, all drawn about the same size so they can be seen.
+ for(const a of S.airports){const [x,y]=at(a.off,a.miles),X=a.runways.flatMap(r=>[r[0],r[2]]),Y=a.runways.flatMap(r=>[r[1],r[3]]);
+  const [x0,x1,y0,y1]=[Math.min(...X),Math.max(...X),Math.min(...Y),Math.max(...Y)],k=(a.served?22:14)/Math.max(x1-x0,y1-y0),mx=(x0+x1)/2,my=(y0+y1)/2;
+  g+='<g class="field'+(a.served?'':' minor')+'"><path class="runway" transform="translate('+x+' '+y+') scale(1 '+flat+') rotate('+-S.settings.facing+')" d="'+a.runways.map(r=>'M'+(r[0]-mx)*k+' '+(my-r[1])*k+'L'+(r[2]-mx)*k+' '+(my-r[3])*k).join('')+'"/><text class="airport" x="'+(x+15)+'" y="'+(y+5)+'">'+a.iata+'</text></g>'}
  g+='<circle cx="'+cx+'" cy="'+cy+'" r="5" style="fill:var(--ink)"/>';
  let svg=$('ground');if(!svg){svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id='ground';svg.setAttribute('aria-hidden','true');m.prepend(svg)}
- svg.innerHTML=g;svg.querySelector('.airport').textContent=S.airport;
+ svg.innerHTML=g;
  const keep={};
  for(const p of S.planes){const [x,y]=at(p.off,p.miles);if(x<-10||x>w+10||y<-10||y>h+10)continue;
   keep[p.hex]=1;let e=blips[p.hex];
@@ -568,14 +646,19 @@ function draw(){
  for(const h in els)if(!keep[h]){els[h].remove();delete els[h]}
  const marks=$('marks');marks.textContent='';
  for(const [d,n] of [[0,'N'],[45,'NE'],[90,'E'],[135,'SE'],[180,'S'],[225,'SW'],[270,'W'],[315,'NW']]){const o=((d-S.settings.facing+540)%360)-180;if(Math.abs(o)<S.settings.width/2-2){const s=el('span',n);s.style.left=xOf(o)+'px';marks.append(s)}}
- if(Math.abs(S.airportOff)<S.settings.width/2){const s=el('span',S.airport,'eug');s.style.left=xOf(S.airportOff)+'px';marks.append(s)}
+ // Airports in the window, nearest first. Small ones only when there's nothing bigger, and none on top of another.
+ const seen=S.airports.filter(a=>Math.abs(a.off)<S.settings.width/2),taken=[];
+ for(const a of seen.some(a=>a.served)?seen.filter(a=>a.served):seen){const x=xOf(a.off);if(taken.some(t=>Math.abs(t-x)<60))continue;
+  taken.push(x);const s=el('span',a.iata,'field');s.style.left=x+'px';marks.append(s)}
  const over=f&&(f.flewOver?(f.flewOver.el>40?'Flew over ':'Flew past ')+ago(f.flewOver.at):f.overhead?(f.el>40?'Right overhead':'Close by'):'');$('when').hidden=!over;$('when').textContent=over||'';
  if(f){const at=f.flewOver||f;$('name').textContent=f.name;$('what').textContent=f.gone?doing(f).replace(/ in about .*/,''):doing(f);
   $('how').textContent=[f.name===f.type?f.reg:f.type,num(ft(at.agl))+' ft up'+(f.flewOver?' as it passed':''),f.flewOver||f.overhead?'':mi(f.miles)<1?'under a mile away':mi(f.miles)+(mi(f.miles)===1?' mile':' miles')+' away'].filter(Boolean).join(', ')+'. '+(f.flewOver||f.overhead||f.visible||!f.inWindow?'':f.hill?'Behind the hills.':f.low?'Too low to see from here.':f.cloud?'Above the clouds, so you probably can\u2019t see it.':'Probably too far to see.');}
  else if(quiet){$('name').textContent='';$('what').textContent='';$('how').textContent='Tap a plane to read about it.'}
- else{const next=S.planes.filter(p=>p.phase==='arriving'&&!p.light).sort((a,b)=>a.etaMin-b.etaMin)[0];
+ else{const next=S.planes.filter(p=>p.phase==='arriving'&&!p.light).sort((a,b)=>a.etaMin-b.etaMin)[0]
+   ||S.planes.filter(p=>p.overMin).sort((a,b)=>a.overMin-b.overMin)[0];
   $('name').textContent=S.updated?'Nothing in view':'Looking for planes';
-  $('what').textContent=next?'Next: '+next.name+(next.route?' from '+next.route.origin.city:'')+', landing in about '+next.etaMin+' min':'';
+  $('what').textContent=!next?'':'Next: '+next.name+(next.route?' from '+next.route.origin.city:'')+
+   (next.phase==='arriving'?', landing '+(S.airports.filter(a=>a.served).length>1?'at '+next.at+' ':'')+'in about '+next.etaMin:', passing over in about '+next.overMin)+' min';
   const l=S.lastSeen;$('how').textContent=l?'Last: '+l.name+(l.route?', '+l.route.origin.city+' to '+l.route.destination.city:'')+', '+ago(l.at):''}
  drawMap(f);
  const t=S.tally;$('count').textContent='Today: '+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window, '+t.spottable+' easy to spot, '+t.overhead+' flew over.';
@@ -601,7 +684,7 @@ const PAGE_VERSION = createHash('sha256').update(PAGE).digest('hex').slice(0, 12
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!DEMO && !hasHome) {
-    console.error('No location set. Copy plane-window-settings.example.json to plane-window-settings.json\nand put your latitude, longitude, and elevation in it. To look around first, add --demo.');
+    console.error('No location set. Copy plane-window-settings.example.json to plane-window-settings.json\nand put your latitude and longitude in it. To look around first, add --demo.');
     process.exit(1);
   }
   server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is busy. Try: PORT=8766 node plane-window.mjs` : e.message); process.exit(1); });
