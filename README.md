@@ -1,0 +1,50 @@
+# Plane window
+
+Names the planes you can see out of one particular window. It draws the sky from where you sit, puts each plane where you should see it, and tells you what it is, where it's from or going, and where to look.
+
+It's built for Eugene, Oregon, and its airport, EUG.
+
+## Try it
+
+You need Node 18 or newer. There are no packages to install.
+
+```
+node plane-window.mjs --demo
+```
+
+Open the address it prints. The demo uses made-up planes, seen from Skinner Butte.
+
+## Use it for your window
+
+1. Copy `plane-window-settings.example.json` to `plane-window-settings.json`.
+2. Put in your latitude, longitude, and elevation in feet. Set `facing` to the compass direction your window looks and `width` to how many degrees you can see across.
+3. Run `node plane-window.mjs` and open the address on any device on the same network.
+
+If planes show up to one side of where you see them, open "Adjust the window" on the page.
+
+Anyone on your network can open the page. Don't put it on the open internet: it shows how far each plane is from your home.
+
+To use another airport, change `EUG` near the top of the script, the `KEUG` weather address, and the places the page says "EUG."
+
+## Keep your location private
+
+Your settings file, the log (`plane-window-log.csv`), and the saved skyline (`plane-window-skyline.json`) all reveal where you live. Git ignores them. A screenshot of the page can give it away too, since it shows your hills and how far off each plane is.
+
+## Where the data comes from
+
+- Plane positions: [adsb.fi](https://adsb.fi), or [adsb.lol](https://adsb.lol) if that fails. adsb.fi's data is for personal, non-commercial use.
+- Routes: [adsbdb](https://www.adsbdb.com). Planes don't broadcast where they're going, and route tables go stale, so the script hides any route the plane's own movement contradicts.
+- Hills: the public [terrain tiles on AWS](https://registry.opendata.aws/terrain-tiles/), fetched once per location. They show bare ground, without trees or buildings.
+- Cloud base: [aviationweather.gov](https://aviationweather.gov).
+
+Run one copy at a time. Two can trip adsb.fi's rate limit.
+
+Some small planes don't broadcast their position and won't appear.
+
+## License
+
+MIT. See `LICENSE`.
+
+## Credit
+
+The idea came from [Paul Lagier's e-paper ship tracker](https://www.youtube.com/watch?v=lsG5w9Y8AuI).

@@ -1,0 +1,13 @@
+.DS_Store
+.claude/settings.local.json
+
+# These reveal where I live
+plane-window-settings.json
+plane-window-log.csv
+plane-window-skyline*.json
+plan.local.md
+
+plane-window-demo-log.csv
+
+# Generated from a private repo by project-template/bin/sync-voice.sh
+.agents/rules/voice.mdc

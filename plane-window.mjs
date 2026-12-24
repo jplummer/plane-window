@@ -1,0 +1,426 @@
+#!/usr/bin/env node
+// Plane window: names the planes you can see out of one particular window.
+//
+//   node plane-window.mjs          live planes
+//   node plane-window.mjs --demo   made-up planes, for checking the display
+//
+// Then open the address it prints on any device on the same network.
+// Needs Node 18 or newer. No packages to install.
+//
+// First, copy plane-window-settings.example.json to plane-window-settings.json and put your
+// own location in it. All the files below reveal where you live. Git ignores them; keep it that way.
+//
+//   plane-window-settings.json   your location, plus the window direction and width set on the page
+//   plane-window-skyline*.json   the hills around you, worked out on the first run by terrain.mjs
+//   plane-window-log.csv         one row per plane that crosses the window, plus your marks
+
+import http from 'node:http';
+import os from 'node:os';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { skyline, hillsBefore } from './terrain.mjs';
+
+const EUG = { lat: 44.1232, lon: -123.2188, elevFt: 374, icao: 'KEUG' };
+const PORT = Number(process.env.PORT || 8765);
+const RADIUS_NM = 40;
+const DEMO = process.argv.includes('--demo');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SETTINGS_FILE = path.join(HERE, 'plane-window-settings.json');
+const EXAMPLE_FILE = path.join(HERE, 'plane-window-settings.example.json');
+const LOG_FILE = path.join(HERE, DEMO ? 'plane-window-demo-log.csv' : 'plane-window-log.csv');
+
+// ---------- your location ----------
+const readSettings = file => {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
+  catch (e) {
+    if (e.code === 'ENOENT') return {};
+    console.error(`Could not read ${path.basename(file)}: ${e.message}`); process.exit(1);
+  }
+};
+const saved = readSettings(SETTINGS_FILE);
+const hasHome = [saved.home?.lat, saved.home?.lon, saved.home?.elevFt].every(Number.isFinite);
+// The demo runs without your location, from the viewpoint in the example file.
+const base = hasHome ? saved : readSettings(EXAMPLE_FILE);
+const HOME = base.home ?? { lat: EUG.lat, lon: EUG.lon, elevFt: EUG.elevFt };
+
+let hills = null;
+async function loadHills() {
+  const file = path.join(HERE, hasHome ? 'plane-window-skyline.json' : 'plane-window-skyline-demo.json');
+  try { hills = await skyline(HOME, file); }
+  catch (e) { console.error('No terrain yet:', e.message); setTimeout(loadHills, 10 * 6e4); }
+}
+
+// ---------- geometry ----------
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+const FT_PER_NM = 6076.12;
+export const angleDiff = (a, b) => ((a - b + 540) % 360) - 180;
+export function distNm(a, b) {
+  const s = Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
+  return 2 * 3440.065 * Math.asin(Math.sqrt(s));
+}
+export function bearing(a, b) {
+  const y = Math.sin(rad(b.lon - a.lon)) * Math.cos(rad(b.lat));
+  const x = Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) -
+    Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(rad(b.lon - a.lon));
+  return (deg(Math.atan2(y, x)) + 360) % 360;
+}
+export function elevation(home, pos, mslFt) {
+  const nm = distNm(home, pos);
+  const drop = 0.7585 * nm * nm;           // curvature less normal refraction, feet
+  return deg(Math.atan2(mslFt - home.elevFt - drop, nm * FT_PER_NM));
+}
+function sunAltitude(date, lat, lon) {
+  const n = date / 864e5 + 2440587.5 - 2451545;
+  const g = rad(357.529 + 0.98560028 * n);
+  const l = rad(280.459 + 0.98564736 * n + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g));
+  const e = rad(23.439);
+  const ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l));
+  const dec = Math.asin(Math.sin(e) * Math.sin(l));
+  const lst = rad((18.697374558 + 24.06570982441908 * n) * 15 + lon);
+  return deg(Math.asin(Math.sin(rad(lat)) * Math.sin(dec) + Math.cos(rad(lat)) * Math.cos(dec) * Math.cos(lst - ra)));
+}
+
+// ---------- naming ----------
+const TYPES = { E75L: 'Embraer E175', E75S: 'Embraer E175', E170: 'Embraer E170', CRJ2: 'CRJ200', CRJ7: 'CRJ700', CRJ9: 'CRJ900',
+  B737: 'Boeing 737-700', B738: 'Boeing 737-800', B739: 'Boeing 737-900', B38M: 'Boeing 737 MAX 8', B39M: 'Boeing 737 MAX 9',
+  A319: 'Airbus A319', A320: 'Airbus A320', A321: 'Airbus A321', A20N: 'Airbus A320neo', A21N: 'Airbus A321neo', A19N: 'Airbus A319neo',
+  BCS1: 'Airbus A220-100', BCS3: 'Airbus A220-300', DH8D: 'Dash 8 Q400', AT72: 'ATR 72', C172: 'Cessna 172', C152: 'Cessna 152',
+  C182: 'Cessna 182', C208: 'Cessna Caravan', P28A: 'Piper Cherokee', PA44: 'Piper Seminole', SR22: 'Cirrus SR22', SR20: 'Cirrus SR20',
+  BE36: 'Beechcraft Bonanza', PC12: 'Pilatus PC-12', B763: 'Boeing 767-300', B752: 'Boeing 757-200', CL35: 'Challenger 350',
+  EC35: 'Airbus EC135 helicopter', B407: 'Bell 407 helicopter' };
+const title = s => s.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+export const typeName = a => TYPES[a.t] || (a.desc ? title(a.desc) : a.t) || (a.category === 'A7' ? 'Helicopter' : a.category === 'A1' ? 'Small plane' : 'Unknown type');
+const isLight = a => a.category === 'A1' || /^(C1[0-9]{2}|P28|PA\d|SR2|DA\d|BE3)/.test(a.t || '');
+const isAirline = cs => /^[A-Z]{3}\d/.test(cs || '');
+const shortAirline = n => n.replace(/ (Air Lines|Airlines|Airways|Air)$/i, m => /^ air$/i.test(m) ? m : '');
+
+// ---------- working out what a plane is doing ----------
+const memory = new Map();   // hex -> { phase, seen, inWindow }
+export function phaseOf(p, prev) {
+  // Training flights circle the airport, so climbing or descending there says little about intent.
+  if (p.light && p.eugNm < 4) return 'nearby';
+  if (p.vr > 250 && p.agl < p.eugNm * 900 + 2500 && p.agl < 15000 && (p.closing < 0 || p.eugNm < 3)) return 'departing';
+  if (p.vr < -150 && p.agl < p.eugNm * 500 + 2500 && p.closing > 0.2 * p.gs) return 'arriving';
+  // A plane on downwind or levelled off is still doing whatever it was doing a minute ago.
+  if (prev === 'arriving' && p.vr < 300 && p.eugNm < 25) return 'arriving';
+  if (prev === 'departing' && p.vr > -300 && p.eugNm < 40) return 'departing';
+  return p.agl > 15000 ? 'passing' : 'nearby';
+}
+// Route tables are keyed by flight number and go stale. Only show a route the plane's own movement supports.
+export function checkRoute(r, p, phase) {
+  if (!r) return null;
+  const from = r.origin, to = r.destination;
+  if (phase === 'arriving') return to.icao === EUG.icao ? r : null;
+  if (phase === 'departing') return from.icao === EUG.icao ? r : null;
+  if (p.agl < 10000 && p.eugNm < 15 && to.icao !== EUG.icao && from.icao !== EUG.icao) return null;
+  const whole = distNm(from, to);
+  if (whole < 1 || (distNm(from, p) + distNm(p, to)) / whole > 1.2) return null;
+  return Math.cos(rad(p.track - bearing(p, to))) > 0.3 ? r : null;
+}
+
+// ---------- outside data ----------
+async function getJson(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(9000), headers: { 'user-agent': 'plane-window (personal project)' } });
+  if (!res.ok) { const e = new Error('HTTP ' + res.status); e.status = res.status; throw e; }
+  return res.json();
+}
+// Search around the airport, so the feeds never receive your location.
+const FEEDS = [
+  { name: 'adsb.fi', url: `https://opendata.adsb.fi/api/v3/lat/${EUG.lat}/lon/${EUG.lon}/dist/${RADIUS_NM}` },
+  { name: 'adsb.lol', url: `https://api.adsb.lol/v2/point/${EUG.lat}/${EUG.lon}/${RADIUS_NM}` },
+];
+const routes = new Map();   // callsign -> { at, route }
+let routeBusy = 0;
+function routeFor(cs) {
+  const hit = routes.get(cs);
+  if (hit && Date.now() - hit.at < hit.ttl) return hit.route;
+  if (DEMO || routeBusy >= 2) return hit?.route ?? null;
+  routes.set(cs, { at: Date.now(), ttl: 6e4, route: hit?.route ?? null });
+  routeBusy++;
+  const place = a => ({ icao: a.icao_code, iata: a.iata_code, city: a.municipality, lat: a.latitude, lon: a.longitude });
+  getJson('https://api.adsbdb.com/v0/callsign/' + encodeURIComponent(cs)).then(j => {
+    const f = j.response.flightroute;
+    routes.set(cs, { at: Date.now(), ttl: 12 * 36e5, route: { airline: f.airline?.name || null, origin: place(f.origin), destination: place(f.destination) } });
+  }).catch(e => { if (e.status === 404) routes.set(cs, { at: Date.now(), ttl: 12 * 36e5, route: null }); })
+    .finally(() => routeBusy--);
+  return hit?.route ?? null;
+}
+let weather = null;
+async function pollWeather() {
+  if (DEMO) { weather = { ceiling: 4500, visMi: 10, at: Date.now() }; return; }
+  try {
+    const m = (await getJson('https://aviationweather.gov/api/data/metar?ids=KEUG&format=json'))[0];
+    const lids = (m.clouds || []).filter(c => ['BKN', 'OVC', 'OVX', 'VV'].includes(c.cover) && c.base != null).map(c => c.base);
+    weather = { ceiling: lids.length ? Math.min(...lids) : null, visMi: parseFloat(m.visib) || 10, at: Date.now() };
+  } catch { if (weather && Date.now() - weather.at > 2 * 36e5) weather = null; }
+}
+
+// ---------- settings and log ----------
+let settings = { facing: base.facing ?? 270, width: base.width ?? 120 };
+const COLS = ['time', 'event', 'flight', 'registration', 'type', 'doing', 'from', 'to', 'compass_deg', 'height_deg', 'miles', 'cloud_ceiling_ft'];
+const localStamp = (d = new Date()) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 19).replace('T', ' ');
+let tally = { day: localStamp().slice(0, 10), crossed: 0, right: 0, wrong: 0, unseen: 0 };
+const bump = ev => {
+  const d = localStamp().slice(0, 10);
+  if (d !== tally.day) tally = { day: d, crossed: 0, right: 0, wrong: 0, unseen: 0 };
+  if (ev in tally) tally[ev]++;
+};
+try { for (const l of fs.readFileSync(LOG_FILE, 'utf8').split('\n')) if (l.startsWith(tally.day)) bump(l.split(',')[1]); } catch {}
+function log(ev, p) {
+  const row = [localStamp(), ev, p.callsign, p.reg, p.type, p.phase, p.route?.origin.iata, p.route?.destination.iata,
+    Math.round(p.az), p.el.toFixed(1), p.miles.toFixed(1), weather?.ceiling]
+    .map(v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',');
+  try {
+    if (!fs.existsSync(LOG_FILE)) fs.writeFileSync(LOG_FILE, COLS.join(',') + '\n');
+    fs.appendFileSync(LOG_FILE, row + '\n');
+  } catch (e) { console.error('Could not write the log:', e.message); }
+  bump(ev);
+}
+
+// ---------- the main loop ----------
+let state = { planes: [], feed: null, updated: 0, error: null };
+let lastViewer = 0, lastSeen = null;
+export function describe(a) {
+  if (a.lat == null || a.lon == null || a.alt_baro === 'ground' || (a.seen_pos ?? 0) > 60) return null;
+  // Geometric altitude is measured from the ellipsoid, which sits about 72 ft above sea level around Eugene.
+  const msl = a.alt_geom != null ? a.alt_geom + 72 : a.alt_baro;
+  if (msl == null) return null;
+  const pos = { lat: a.lat, lon: a.lon };
+  const gs = a.gs ?? 0, track = a.track ?? 0, vr = a.baro_rate ?? a.geom_rate ?? 0;
+  const eugNm = distNm(pos, EUG), nm = distNm(HOME, pos);
+  const p = { ...pos, hex: a.hex, callsign: (a.flight || '').trim(), reg: a.r || '', type: typeName(a), light: isLight(a),
+    msl, agl: msl - EUG.elevFt, gs, track, vr, eugNm, closing: gs * Math.cos(rad(track - bearing(pos, EUG))),
+    az: bearing(HOME, pos), el: elevation(HOME, pos, msl), miles: nm * 1.15078 };
+  const mem = memory.get(a.hex) || {};
+  p.phase = phaseOf(p, mem.phase);
+  const raw = isAirline(p.callsign) ? routeFor(p.callsign) : null;
+  p.route = checkRoute(raw, p, p.phase);
+  if (!p.route && p.phase !== 'departing' && raw?.destination.icao === EUG.icao && p.closing > 0.5 * gs && p.agl < 25000) { p.phase = 'arriving'; p.route = raw; }
+  const num = p.callsign.match(/^[A-Z]{3}(\d+)/)?.[1];
+  p.name = raw?.airline && num ? `${shortAirline(raw.airline)} ${num}` : isAirline(p.callsign) ? p.callsign : p.type;
+  p.named = isAirline(p.callsign);
+  if (p.phase === 'arriving') p.etaMin = Math.max(1, Math.round(eugNm * 1.15 / Math.max(gs, 60) * 60));
+  // Will you actually see it?
+  p.off = angleDiff(p.az, settings.facing);
+  p.inWindow = Math.abs(p.off) <= settings.width / 2 && p.el > 0.3;
+  p.cloud = weather?.ceiling != null && p.agl > weather.ceiling;
+  const reach = Math.min(p.light ? 6 : a.category === 'A2' ? 12 : 22, weather?.visMi >= 10 || !weather ? 99 : weather.visMi);
+  p.far = Math.hypot(p.miles, p.agl / 5280) > reach;
+  p.hill = p.el < hillsBefore(hills, p.az, p.miles);
+  p.visible = p.inWindow && !p.cloud && !p.far && !p.hill;
+  p.across = Math.sin(rad(track - p.az));     // + moves right as you see it
+  memory.set(a.hex, { ...mem, phase: p.phase, seen: Date.now() });
+  return p;
+}
+function ingest(list, feed) {
+  const planes = list.map(describe).filter(Boolean).sort((a, b) => a.miles - b.miles);
+  for (const p of planes) {
+    const m = memory.get(p.hex);
+    if (p.visible) {
+      if (!m.crossedAt || Date.now() - m.lastVisible > 10 * 6e4) { m.crossedAt = Date.now(); m.logged = false; }
+      m.lastVisible = Date.now();
+      // Give the route lookup a moment before writing the row.
+      if (!m.logged && Date.now() - m.crossedAt > 8000) { log('crossed', p); m.logged = true; }
+      lastSeen = { name: p.name, phase: p.phase, route: p.route, type: p.type, at: Date.now() };
+    }
+  }
+  for (const [k, m] of memory) if (Date.now() - m.seen > 20 * 6e4) memory.delete(k);
+  state = { planes, feed, updated: Date.now(), error: null };
+}
+let feedIndex = 0;
+async function pollPlanes() {
+  const f = FEEDS[feedIndex];
+  try { ingest((await getJson(f.url)).ac || [], f.name); }
+  catch (e) {
+    state.error = `${f.name}: ${e.message}`;
+    feedIndex = (feedIndex + 1) % FEEDS.length;     // try the other feed next time
+  }
+}
+async function loop() {
+  const t = Date.now();
+  if (DEMO) ingest(demoPlanes(), 'demo'); else await pollPlanes();
+  const every = state.error ? 15000 : t - lastViewer < 30000 ? 5000 : 15000;
+  setTimeout(loop, DEMO ? 2000 : every);
+}
+
+// ---------- demo ----------
+const t0 = Date.now();
+function demoPlanes() {
+  const s = (Date.now() - t0) / 1000 + 20;
+  const go = (lat, lon, track, gs, sec) => ({ lat: lat + gs * sec / 3600 / 60 * Math.cos(rad(track)), lon: lon + gs * sec / 3600 / 60 * Math.sin(rad(track)) / Math.cos(rad(lat)), track, gs });
+  const place = (icao, iata, city, lat, lon) => ({ icao, iata, city, lat, lon });
+  const E = place('KEUG', 'EUG', 'Eugene', EUG.lat, EUG.lon);
+  const far = { at: Date.now(), ttl: 1e12 };
+  routes.set('TST101', { ...far, route: { airline: 'Example Airlines', origin: place('KSFO', 'SFO', 'San Francisco', 37.62, -122.38), destination: E } });
+  routes.set('TST202', { ...far, route: { airline: 'Sample Air', origin: E, destination: place('KDEN', 'DEN', 'Denver', 39.86, -104.67) } });
+  const A = s % 170, B = s % 240;
+  return [
+    { hex: 'd1', flight: 'TST101', r: 'N101XX', t: 'E75L', category: 'A3', alt_geom: 1800 - 11.5 * A, baro_rate: -700, ...go(43.99, -123.218, 0, 135, A) },
+    { hex: 'd2', flight: 'TST202', r: 'N202XX', t: 'A320', category: 'A3', alt_geom: 700 + 36 * B, baro_rate: 2200, ...go(44.14, -123.21, 15, 210, B) },
+    { hex: 'd3', flight: 'N555XX', r: 'N555XX', t: 'C172', category: 'A1', alt_geom: 2100, baro_rate: 0, ...go(44.06, -123.17, 100 + s, 95, 20) },
+    { hex: 'd4', flight: 'TST900', r: 'N900XX', t: 'B738', category: 'A3', alt_geom: 36000, baro_rate: 0, ...go(43.95, -123.2, 2, 450, s % 120) },
+  ];
+}
+
+// ---------- web server ----------
+const readBody = req => new Promise((ok, no) => { let b = ''; req.on('data', d => { b += d; if (b.length > 2000) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(b)); req.on('error', no); });
+function snapshot() {
+  return { ...state, now: Date.now(), settings, hasHills: !!hills, weather, tally, lastSeen, demo: DEMO,
+    eugOff: angleDiff(bearing(HOME, EUG), settings.facing), night: sunAltitude(Date.now(), HOME.lat, HOME.lon) < -4 };
+}
+const server = http.createServer(async (req, res) => {
+  const send = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };
+  const json = (code, o) => send(code, 'application/json', JSON.stringify(o));
+  try {
+    if (req.method === 'GET' && req.url === '/') return send(200, 'text/html; charset=utf-8', PAGE);
+    if (req.method === 'GET' && req.url === '/api/state') { lastViewer = Date.now(); return json(200, snapshot()); }
+    if (req.method === 'GET' && req.url === '/api/hills') return json(200, hills && { step: hills.step, bands: hills.bands });
+    if (req.method === 'POST') {
+      if (!/^application\/json/.test(req.headers['content-type'] || '')) return json(415, {});
+      const b = JSON.parse(await readBody(req));
+      if (req.url === '/api/mark' && ['right', 'wrong', 'unseen'].includes(b.mark)) {
+        const p = state.planes.find(p => p.hex === b.hex);
+        if (!p) return json(404, {});
+        log(b.mark, p); return json(200, snapshot());
+      }
+      if (req.url === '/api/settings' && Number.isFinite(b.facing) && Number.isFinite(b.width)) {
+        settings = { facing: ((Math.round(b.facing) % 360) + 360) % 360, width: Math.min(180, Math.max(30, Math.round(b.width))) };
+        fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ ...saved, ...settings }, null, 2) + '\n');
+        if (DEMO) ingest(demoPlanes(), 'demo'); else state.planes.forEach(p => { p.off = angleDiff(p.az, settings.facing); p.inWindow = Math.abs(p.off) <= settings.width / 2 && p.el > 0.3; p.visible = p.inWindow && !p.cloud && !p.far && !p.hill; });
+        return json(200, snapshot());
+      }
+    }
+    send(404, 'text/plain', 'Not found');
+  } catch { if (!res.headersSent) json(400, {}); }
+});
+
+const PAGE = String.raw`<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><title>Plane window</title><style>
+:root{--paper:#dfe2e0;--ink:#151918;--mid:#535b58;--line:#a9b0ad}
+.night{--paper:#101413;--ink:#d5dad7;--mid:#909995;--line:#3c4441}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;min-height:100dvh}
+#sky{position:relative;flex:none;height:56vh;height:56dvh;min-height:230px;overflow:hidden;border-bottom:3px solid var(--ink)}
+.rule{position:absolute;left:0;right:0;border-top:1px dotted var(--line);font-size:13px;color:var(--mid);padding-left:12px}
+.ceil{position:absolute;right:12px;top:10px;font-size:14px;color:var(--mid)}
+#hills{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#hills path{fill:var(--paper);stroke:var(--mid);stroke-width:1.25;vector-effect:non-scaling-stroke;stroke-linejoin:round}#hills path:last-child{stroke:var(--ink);stroke-width:1.75}
+#marks{position:relative;flex:none;height:30px;font-size:14px;color:var(--mid);overflow:hidden}
+#marks span{position:absolute;top:5px;transform:translateX(-50%);white-space:nowrap}
+#marks .eug{color:var(--ink);font-weight:600}
+.plane{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform 5s linear;cursor:pointer}
+.plane.new{transition:none}.plane svg{width:44px;height:44px;display:block;fill:currentColor}
+.plane b{position:absolute;bottom:38px;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
+.plane.dim{color:var(--mid);opacity:.6}.plane.dim svg{fill:none;stroke:currentColor;stroke-width:1.5}
+.plane.on b{font-weight:700;font-size:17px;bottom:48px}.plane.on::after{content:"";position:absolute;inset:0;border:2px solid var(--ink);border-radius:50%}
+.plane.edgeL b{left:0;transform:none}.plane.edgeR b{left:auto;right:0;transform:none}
+main{padding:14px 24px 10px;display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,27%);gap:8px 36px}
+h1{font-size:clamp(34px,6.4vw,72px);line-height:1.04;margin:0;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
+#what{font-size:clamp(20px,2.7vw,30px);line-height:1.25;margin:6px 0 4px}#how{color:var(--mid);margin:0}
+#btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button.act{font:inherit;font-size:16px;color:var(--ink);background:none;border:1.5px solid var(--ink);border-radius:4px;min-height:44px;padding:6px 16px;cursor:pointer}
+button.act:active,button.act.done{background:var(--ink);color:var(--paper)}
+button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+aside h2{font-size:15px;font-weight:600;margin:6px 0 2px}aside ul{list-style:none;margin:0;padding:0;font-size:15px;line-height:1.3}
+aside li{padding:5px 0;border-top:1px solid var(--line)}aside li span{color:var(--mid);display:block}
+footer{padding:4px 24px 14px;font-size:14px;color:var(--mid);display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
+footer a{color:inherit}details[open]{flex-basis:100%;order:9}summary{cursor:pointer;padding:6px 0}
+details form{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:6px 0;font-size:16px;color:var(--ink)}
+input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;color:inherit;border:1.5px solid var(--ink);border-radius:4px;margin-left:6px}
+#warn{color:var(--ink);font-weight:600}[hidden]{display:none!important}
+@media(max-width:700px){main{grid-template-columns:minmax(0,1fr);padding:12px 16px}footer{padding:4px 16px 14px}#sky{height:36vh}}
+@media(prefers-reduced-motion:reduce){.plane{transition:none}}
+</style></head><body>
+<div id="sky" aria-label="The sky as seen from the window"></div><div id="marks" aria-hidden="true"></div>
+<main><section aria-live="polite"><h1 id="name">Looking for planes</h1><p id="what"></p><p id="how"></p>
+<div id="btns" hidden><button class="act" data-m="right">That's right</button><button class="act" data-m="wrong">Wrong plane</button><button class="act" data-m="unseen">Can't see it</button></div></section>
+<aside><h2 id="oh">Also around</h2><ul id="others"></ul></aside></main>
+<footer><span id="warn" hidden></span><span id="count"></span><span>Planes: <a href="https://adsb.fi">adsb.fi</a> or <a href="https://adsb.lol">adsb.lol</a>. Routes: <a href="https://www.adsbdb.com">adsbdb</a></span>
+<details><summary>Adjust the window</summary><form id="set"><label>Center, in compass degrees<input name="facing" type="number" min="0" max="359" required></label><label>Width of view, in degrees<input name="width" type="number" min="30" max="180" required></label><button class="act">Save</button><span>West is 270. If planes show up left of where you see them, lower the center.</span></form></details></footer>
+<script>
+const $=i=>document.getElementById(i),sky=$('sky');let S=null,pin=null,marked={},els={},missed=0;
+const MAXEL=60,yOf=el=>(1-(Math.sqrt(Math.min(MAXEL,Math.max(0,el))+.25)-.5)/(Math.sqrt(MAXEL+.25)-.5)*.86)*(sky.clientHeight-26);
+const xOf=off=>(off/S.settings.width+.5)*sky.clientWidth;
+const mi=n=>n<10?Math.round(n):Math.round(n/5)*5,ft=n=>n<5000?Math.round(n/100)*100:Math.round(n/1000)*1000;
+const num=n=>n.toLocaleString('en-US');
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function doing(p){const r=p.route;
+ if(p.phase==='arriving')return (r?'From '+r.origin.city+', landing':'Landing')+' at EUG in about '+p.etaMin+' min';
+ if(p.phase==='departing')return r?'Just left EUG for '+r.destination.city:'Just left EUG';
+ if(r)return r.origin.city+' to '+r.destination.city+(p.phase==='passing'?', passing over':'');
+ return p.phase==='passing'?'Passing over':p.light?(p.eugNm<4?'Flying around EUG':'Flying locally'):'Flying nearby'}
+function where(p){const w=S.settings.width/2,q=p.off/w;
+ const side=q<-.6?'far left':q<-.2?'left of center':q>.6?'far right':q>.2?'right of center':'straight out';
+ const up=p.el<3?'just above the horizon':p.el<12?'low':p.el<35?'partway up':'high up';return 'Look '+side+', '+up}
+function pick(){const v=S.planes.filter(p=>p.visible);const pinned=S.planes.find(p=>p.hex===pin&&p.inWindow);if(pinned)return pinned;pin=null;
+ const rank=p=>p.miles+(p.phase==='arriving'||p.phase==='departing'?0:8)+(p.light?4:0);return v.sort((a,b)=>rank(a)-rank(b))[0]}
+let hills=null,hillsAsked=0;
+async function getHills(){if(hills||!S.hasHills||hillsAsked)return;hillsAsked=1;try{hills=await(await fetch('/api/hills')).json();draw()}finally{hillsAsked=0}}
+// Far ridges first, then nearer ones painted over them.
+function drawHills(){sky.querySelector('#hills')?.remove();if(!hills)return;
+ const h=sky.clientHeight,w=S.settings.width,s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.id='hills';s.setAttribute('aria-hidden','true');
+ for(const band of [...hills.bands].reverse()){let d='M-4 '+(h+6);
+  for(let o=-w/2-hills.step;o<=w/2+hills.step;o+=hills.step){const az=(S.settings.facing+o+720)%360,e=band[Math.round(az/hills.step)%band.length];d+='L'+xOf(o).toFixed(1)+' '+yOf(e).toFixed(1)}
+  const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d+'L'+(sky.clientWidth+4)+' '+(h+6)+'Z');s.append(p)}
+ sky.querySelector('.plane')?sky.insertBefore(s,sky.querySelector('.plane')):sky.append(s)}
+function draw(){
+ document.documentElement.classList.toggle('night',S.night);
+ sky.querySelectorAll('.rule,.ceil').forEach(e=>e.remove());
+ for(const d of [5,15,30]){const r=el('div',d+'\u00b0 up','rule');r.style.top=yOf(d)+'px';sky.prepend(r)}
+ if(S.weather)sky.prepend(el('div',S.weather.ceiling!=null?'Cloud base '+num(S.weather.ceiling)+' ft':'No cloud ceiling','ceil'));
+ getHills();drawHills();
+ const f=pick(),keep={},labels=[];
+ const shown=S.planes.filter(p=>p.inWindow).sort((a,b)=>(b===f)-(a===f)||b.visible-a.visible);
+ for(const p of shown){keep[p.hex]=1;let e=els[p.hex];
+  if(!e){e=els[p.hex]=el('button',null,'plane new');e.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><g><path d="M4 25q0-3 6-3h25l5-9h4l-1 13q-1 2-4 2H11q-7 0-7-3z"/><path d="M20 26h9l7 8h-4z"/></g></svg>';e.append(el('b'));e.onclick=()=>{pin=pin===p.hex?null:p.hex;draw()};sky.append(e);setTimeout(()=>e.classList.remove('new'),60)}
+  const x=xOf(p.off),y=yOf(p.el);e.style.transform='translate('+x+'px,'+y+'px)';
+  // The drawing points left; flip it for planes moving right, tilt it for climb and descent.
+  const right=p.across>=0,tilt=p.vr>400?10:p.vr<-400?-5:0;
+  e.querySelector('g').setAttribute('transform',(right?'translate(48 0) scale(-1 1) ':'')+'rotate('+tilt+' 24 24) translate(24 24) scale('+(p.light?.6:p.miles>12?.72:.95)+') translate(-24 -24)');
+  e.classList.toggle('dim',!p.visible);e.classList.toggle('on',p===f);
+  const wide=p.name.length*9+16,edge=x<wide/2?'L':x>sky.clientWidth-wide/2?'R':'';
+  e.classList.toggle('edgeL',edge==='L');e.classList.toggle('edgeR',edge==='R');
+  const lx=edge==='L'?x-22+wide/2:edge==='R'?x+22-wide/2:x;
+  const clash=labels.some(l=>Math.abs(l[0]-lx)<(l[2]+wide)/2&&Math.abs(l[1]-y)<40);
+  e.querySelector('b').textContent=clash?'':p.name;if(!clash)labels.push([lx,y,wide]);
+  e.setAttribute('aria-label',p.name+', '+doing(p)+(p.visible?'':p.hill?', behind the hills':p.cloud?', above the clouds':', probably too far to see'))}
+ for(const h in els)if(!keep[h]){els[h].remove();delete els[h]}
+ const marks=$('marks');marks.textContent='';
+ for(const [d,n] of [[0,'N'],[45,'NE'],[90,'E'],[135,'SE'],[180,'S'],[225,'SW'],[270,'W'],[315,'NW']]){const o=((d-S.settings.facing+540)%360)-180;if(Math.abs(o)<S.settings.width/2-2){const s=el('span',n);s.style.left=xOf(o)+'px';marks.append(s)}}
+ if(Math.abs(S.eugOff)<S.settings.width/2){const s=el('span','\u25b2 EUG','eug');s.style.left=xOf(S.eugOff)+'px';marks.append(s)}
+ $('btns').hidden=!f;
+ if(f){$('name').textContent=f.name;$('what').textContent=doing(f);
+  $('how').textContent=[f.name===f.type?f.reg:f.type,num(ft(f.agl))+' ft up',mi(f.miles)<1?'under a mile away':mi(f.miles)+(mi(f.miles)===1?' mile':' miles')+' away'].filter(Boolean).join(', ')+'. '+(f.visible?where(f)+'.':f.hill?'Behind the hills.':f.cloud?'Above the clouds, so you probably can\u2019t see it.':'Probably too far to see.');
+  document.querySelectorAll('[data-m]').forEach(b=>{b.onclick=()=>mark(f.hex,b.dataset.m);b.classList.toggle('done',marked[f.hex]===b.dataset.m)})}
+ else{const next=S.planes.filter(p=>p.phase==='arriving'&&!p.light).sort((a,b)=>a.etaMin-b.etaMin)[0];
+  $('name').textContent=S.updated?'Nothing in view':'Looking for planes';
+  $('what').textContent=next?'Next: '+next.name+(next.route?' from '+next.route.origin.city:'')+', landing in about '+next.etaMin+' min':'';
+  const l=S.lastSeen;$('how').textContent=l?'Last: '+l.name+(l.route?', '+l.route.origin.city+' to '+l.route.destination.city:'')+', '+ago(l.at):''}
+ const o=S.planes.filter(p=>p!==f).sort((a,b)=>b.visible-a.visible||a.miles-b.miles).slice(0,3),ul=$('others');ul.textContent='';$('oh').hidden=!o.length;
+ for(const p of o){const li=el('li',p.name);li.append(el('span',doing(p)+(p.visible?'':p.inWindow?(p.hill?'. Behind the hills':p.cloud?'. Above the clouds':'. Too far to see'):'. Out of view')));ul.append(li)}
+ const t=S.tally;$('count').textContent='Today: '+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window. '+(t.right+t.wrong+t.unseen?t.right+' right, '+t.wrong+' wrong, '+t.unseen+' not seen.':'');
+ const stale=S.updated&&S.now-S.updated>45000,w=$('warn');w.hidden=!(S.demo||stale||(S.error&&!S.updated));
+ w.textContent=S.demo?'Demo: these planes are made up':stale?'No fresh data for '+Math.round((S.now-S.updated)/1000)+' seconds':'Can\u2019t reach the plane feeds. Trying again.';
+ const fm=$('set');if(!fm.contains(document.activeElement)){fm.facing.value=S.settings.facing;fm.width.value=S.settings.width}}
+const ago=t=>{const m=Math.round((S.now-t)/6e4);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' hr ago'};
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});
+async function mark(hex,m){if(marked[hex]===m)return;const r=await post('/api/mark',{hex,mark:m});if(r.ok){marked[hex]=m;S=await r.json();draw()}}
+$('set').onsubmit=async e=>{e.preventDefault();const f=e.target;const r=await post('/api/settings',{facing:+f.facing.value,width:+f.width.value});if(r.ok){document.activeElement.blur();S=await r.json();draw()}};
+async function tick(){try{const r=await fetch('/api/state');S=await r.json();missed=0;draw()}catch{if(++missed>2){$('warn').hidden=false;$('warn').textContent='Lost the connection to the server'}}setTimeout(tick,S&&S.demo?2000:5000)}
+addEventListener('resize',()=>S&&draw());tick();
+</script></body></html>`;
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (!DEMO && !hasHome) {
+    console.error('No location set. Copy plane-window-settings.example.json to plane-window-settings.json\nand put your latitude, longitude, and elevation in it. To look around first, add --demo.');
+    process.exit(1);
+  }
+  server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is busy. Try: PORT=8766 node plane-window.mjs` : e.message); process.exit(1); });
+  server.listen(PORT, () => {
+    const lan = Object.values(os.networkInterfaces()).flat().find(i => i.family === 'IPv4' && !i.internal)?.address;
+    console.log(`Plane window${DEMO ? ' (demo)' : ''}\n  On this computer: http://localhost:${PORT}` + (lan ? `\n  On your tablet:   http://${lan}:${PORT}` : ''));
+  });
+  loadHills(); await pollWeather(); setInterval(pollWeather, 10 * 6e4); loop();
+}

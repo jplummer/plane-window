@@ -1,0 +1,63 @@
+# Plane window
+
+Identify the planes going in and out of EUG as seen from our main windows.
+
+## Current status
+
+Started 2026-12-23. The web page works on live data and is ready for a week's trial on a tablet by the window. No hardware chosen. The code is public at https://github.com/jplummer/plane-window. Notes that would give away the house's location are in plan.local.md, which Git ignores.
+
+## Open tasks
+
+- [ ] Check whether planes just above the horizon toward EUG are visible, or whether trees and roofs hide them. This decides whether landings or departures are the main show.
+- [ ] Compare a plane you can see with its place on the page, and adjust the window center and width if it's off.
+- [ ] Run it for a week. Mark planes "That's right," "Wrong plane," or "Can't see it."
+- [ ] Read the log: how many planes a day, how often the ID was right, and whether anyone looked.
+
+## Maybe / for later
+
+- E-paper version: a wide strip with EUG fixed at the center and planes closing in or heading out on either side.
+- Use the Poem/1 clock as a first e-paper screen (see ~/Projects/poem-too). It asks its server for text once a minute, two lines at a time, so it could name the plane but not draw the sky.
+- Have pointer-bot point at the plane while the screen names it (see ~/Projects/pointer-bot).
+- Add a USB ADS-B receiver and antenna in the window, if the public feeds lose planes near the ground.
+
+## Open questions
+
+- How often do the public feeds lose planes low on approach?
+- How far away can we spot small planes? The script guesses 6 miles.
+- Where should it run long term? The trial needs the Mac awake.
+
+## Settled
+
+- 2026-12-23: The home location lives in plane-window-settings.json, outside the repo. The feeds are searched around the airport, so they don't receive it either.
+- 2026-12-23: MIT license, public repo.
+- 2026-12-23: The project lives in ~/Projects/plane-window.
+
+## Background
+
+### Geometry
+
+- The runways run north–south. Landings from the south come in from the left, landings from the north from the right.
+- Planes on approach are only a degree or two above the horizon.
+
+### Data
+
+- Positions: adsb.fi, falling back to adsb.lol. No key needed. Polled every 5 seconds with the page open, every 15 without.
+- Routes: adsbdb, looked up by flight number. ADS-B doesn't broadcast origin or destination, and the table goes stale, so the script checks each route against the plane's movement.
+- Cloud base: the EUG weather report from aviationweather.gov, every 10 minutes.
+- Some small planes may not broadcast ADS-B at all, and won't appear.
+
+### Files it creates
+
+- `plane-window-settings.json`: the home location, plus the window center and width saved from the page.
+- `plane-window-skyline.json`: the hills around the house, worked out once by `terrain.mjs` from public elevation maps. Bare ground only.
+- `plane-window-log.csv`: one row per plane that crosses the window, plus the marks.
+
+### Prior art
+
+- Paul Lagier's e-paper ship tracker, the starting idea: https://www.youtube.com/watch?v=lsG5w9Y8AuI. Raspberry Pi Zero W, Waveshare 7.5" e-paper display, two rotary encoders, 3D-printed case.
+
+## Done
+
+- [x] 2026-12-23: Draw the hills behind the planes.
+- [x] 2026-12-23: Move the location out of the script and the shared notes.
+- [x] 2026-12-23: Build the web page and try it on live planes.
