@@ -403,7 +403,7 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 #ground{position:absolute;inset:0;width:100%;height:100%;font-size:13px;fill:var(--mid)}
 .night #map{--mid:#a0a9a5}
 #ground .view{fill:var(--paper)}#ground .ring{fill:none;stroke:var(--mid);stroke-opacity:.45;stroke-dasharray:2 4}
-#ground .runway{stroke:var(--ink);stroke-width:2.5}#ground .you{fill:var(--ink);font-weight:600;font-size:14px}
+#ground .runway{stroke:var(--ink);stroke-width:2.5}#ground .airport{fill:var(--ink);font-weight:600;font-size:14px}
 .blip{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform 5s linear;cursor:pointer}
 .blip.new{transition:none}.blip svg{position:absolute;inset:9px;width:26px;height:26px;fill:currentColor}
 .blip b{position:absolute;left:38px;top:4px;text-align:left;white-space:nowrap;font-weight:500;font-size:13px;line-height:1.2}.blip.flip b{left:auto;right:38px;text-align:right}
@@ -449,9 +449,6 @@ function doing(p){const r=p.route,pass=p.overMin==null?'passing by':'passing ove
  return p.phase==='passing'?pass[0].toUpperCase()+pass.slice(1):p.light?(p.eugNm<4?'Flying around '+S.airport:'Flying locally'):'Flying nearby'}
 // Our airport is the other end for planes landing or leaving, so only planes flying past need both cities.
 function caption(p){const r=p.route;return !r?'':p.phase==='arriving'?'from '+r.origin.city:p.phase==='departing'?'to '+r.destination.city:r.origin.city+' to '+r.destination.city}
-function where(p){const w=S.settings.width/2,q=p.off/w;
- const side=q<-.6?'far left':q<-.2?'left of center':q>.6?'far right':q>.2?'right of center':'straight out';
- const up=p.el<3?'just above the horizon':p.el<12?'low':p.el<35?'partway up':'high up';return 'Look '+side+', '+up}
 function best(){const v=S.planes.filter(p=>p.visible);
  // A plane right over the house beats anything in the window, during and for a few minutes after.
  const o=S.flyover;if(o){const live=S.planes.find(p=>p.hex===o.hex);return o.over?live||o:{...(live||o),flewOver:o,gone:!live}}
@@ -461,6 +458,7 @@ function best(){const v=S.planes.filter(p=>p.visible);
 // A tapped plane wins. After a tap to deselect, stay quiet until the page would pick a different plane.
 function pick(){const pinned=S.planes.find(p=>p.hex===pin);if(pinned)return pinned;pin=null;
  const f=best();if(f?.hex!==quiet)quiet=null;return f&&quiet?undefined:f}
+// Said aloud only, for people who can't see the map.
 function side(p){return Math.abs(p.off)>120?'behind you':p.off<0?'to your left':'to your right'}
 const toggle=hex=>{if(pick()?.hex===hex){pin=null;quiet=best()?.hex??null}else{pin=hex;quiet=null}draw()};
 // Seen from above, nose up.
@@ -500,12 +498,10 @@ function drawMap(f){
  const far=w+h,[lx,ly]=[cx-far*Math.sin(half),cy-far*Math.cos(half)*flat],[ax,ay]=at(S.airportOff,S.airportMiles);
  let g='<path class="view" d="M'+cx+' '+cy+'L'+lx+' '+ly+'L'+lx+' '+-far+'L'+(w-lx)+' '+-far+'L'+(w-lx)+' '+ly+'Z"/>';
  for(const mi of [2,5,10,20,40])g+='<ellipse class="ring" cx="'+cx+'" cy="'+cy+'" rx="'+out(mi)+'" ry="'+out(mi)*flat+'"/><text x="'+(cx+out(mi)+4)+'" y="'+(cy+14)+'">'+mi+' mi</text>';
- const tilt=Math.atan2(Math.cos(half)*flat,Math.sin(half))/rad;
- g+='<text text-anchor="middle" transform="translate('+(cx-cy*.5*Math.tan(half)/flat)+' '+cy*.5+') rotate('+tilt+') translate(0 -8)">What the window sees</text>';
- g+='<g transform="translate('+ax+' '+ay+') scale(1 '+flat+') rotate('+-S.settings.facing+')"><path class="runway" d="M-3-9V7M3-7V9"/></g><text class="you" x="'+(ax+12)+'" y="'+(ay+5)+'"></text>';
- g+='<circle cx="'+cx+'" cy="'+cy+'" r="5" style="fill:var(--ink)"/><text class="you" text-anchor="end" x="'+(cx-10)+'" y="'+(cy+16)+'">You</text>';
+ g+='<g transform="translate('+ax+' '+ay+') scale(1 '+flat+') rotate('+-S.settings.facing+')"><path class="runway" d="M-3-9V7M3-7V9"/></g><text class="airport" x="'+(ax+12)+'" y="'+(ay+5)+'"></text>';
+ g+='<circle cx="'+cx+'" cy="'+cy+'" r="5" style="fill:var(--ink)"/>';
  let svg=$('ground');if(!svg){svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id='ground';svg.setAttribute('aria-hidden','true');m.prepend(svg)}
- svg.innerHTML=g;svg.querySelector('.you').textContent=S.airport;
+ svg.innerHTML=g;svg.querySelector('.airport').textContent=S.airport;
  const keep={};
  for(const p of S.planes){const [x,y]=at(p.off,p.miles);if(x<-10||x>w+10||y<-10||y>h+10)continue;
   keep[p.hex]=1;let e=blips[p.hex];
@@ -544,7 +540,7 @@ function draw(){
  if(Math.abs(S.airportOff)<S.settings.width/2){const s=el('span',S.airport,'eug');s.style.left=xOf(S.airportOff)+'px';marks.append(s)}
  const over=f&&(f.flewOver?(f.flewOver.el>40?'Flew over ':'Flew past ')+ago(f.flewOver.at):f.overhead?(f.el>40?'Right overhead':'Close by'):'');$('when').hidden=!over;$('when').textContent=over||'';
  if(f){const at=f.flewOver||f;$('name').textContent=f.name;$('what').textContent=f.gone?doing(f).replace(/ in about .*/,''):doing(f);
-  $('how').textContent=[f.name===f.type?f.reg:f.type,num(ft(at.agl))+' ft up'+(f.flewOver?' as it passed':''),f.flewOver||f.overhead?'':mi(f.miles)<1?'under a mile away':mi(f.miles)+(mi(f.miles)===1?' mile':' miles')+' away'].filter(Boolean).join(', ')+'. '+(f.flewOver||f.overhead?'':!f.inWindow?'Out of the window\u2019s view, '+side(f)+'.':f.visible?where(f)+'.':f.hill?'Behind the hills.':f.low?'Too low to see from here.':f.cloud?'Above the clouds, so you probably can\u2019t see it.':'Probably too far to see.');}
+  $('how').textContent=[f.name===f.type?f.reg:f.type,num(ft(at.agl))+' ft up'+(f.flewOver?' as it passed':''),f.flewOver||f.overhead?'':mi(f.miles)<1?'under a mile away':mi(f.miles)+(mi(f.miles)===1?' mile':' miles')+' away'].filter(Boolean).join(', ')+'. '+(f.flewOver||f.overhead||f.visible||!f.inWindow?'':f.hill?'Behind the hills.':f.low?'Too low to see from here.':f.cloud?'Above the clouds, so you probably can\u2019t see it.':'Probably too far to see.');}
  else if(quiet){$('name').textContent='';$('what').textContent='';$('how').textContent='Tap a plane to read about it.'}
  else{const next=S.planes.filter(p=>p.phase==='arriving'&&!p.light).sort((a,b)=>a.etaMin-b.etaMin)[0];
   $('name').textContent=S.updated?'Nothing in view':'Looking for planes';

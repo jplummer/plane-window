@@ -36,6 +36,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Settled
 
+- 2026-12-24: Don't explain in words what the window view and map already show, such as where a plane is. Save the words for facts about the plane, and for why you can't see it.
 - 2026-12-24: No buttons for marking planes right, wrong, or not seen. A viewer can't know a plane is the wrong one, and "can't see it" isn't worth the space. Adjust the "easy to spot" limits by hand when they seem off.
 - 2026-12-24: The house sits where the wedge's edges reach the window view's bottom corners, so the map leads into the view. The map is turned to match the window, with north wherever it falls.
 - 2026-12-24: Publicity shots come from the demo, which is set in Salt Lake City.
@@ -69,6 +70,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
+- [x] 2026-12-24: Drop the captions and directions that the two views already show.
 - [x] 2026-12-24: Say "Passing over" only when a high plane's path crosses the 5-mile ring, with the minutes until it does. Otherwise say "Passing by."
 - [x] 2026-12-24: Add an option to space the window view the way the map does.
 - [x] 2026-12-24: Ghost planes that are the right way but behind the hills or too low to see, until they land. They don't count as crossing the window.
