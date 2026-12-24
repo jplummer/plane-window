@@ -418,7 +418,7 @@ input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;co
 <footer><details><summary>Adjust the view</summary><form id="set"><label>Center, in compass degrees<input name="facing" type="number" min="0" max="359" required></label><label>Width of view, in degrees<input name="width" type="number" min="30" max="180" required></label><button class="act">Save</button><span>West is 270. If planes show up left of where you see them, lower the center.</span></form></details>
 <span id="warn" hidden></span><div id="facts"><span id="count"></span><span>Planes: <a href="https://adsb.fi">adsb.fi</a> or <a href="https://adsb.lol">adsb.lol</a>. Routes: <a href="https://www.adsbdb.com">adsbdb</a></span></div></footer>
 <script>
-const $=i=>document.getElementById(i),sky=$('sky');let S=null,version='',pin=null,marked={},els={},blips={},missed=0;
+const $=i=>document.getElementById(i),sky=$('sky');let S=null,version='',pin=null,quiet=null,marked={},els={},blips={},missed=0;
 const MAXEL=60,yOf=el=>(1-(Math.sqrt(Math.min(MAXEL,Math.max(0,el))+.25)-.5)/(Math.sqrt(MAXEL+.25)-.5)*.8)*(sky.clientHeight-26);
 const xOf=off=>(off/S.settings.width+.5)*sky.clientWidth;
 const mi=n=>n<10?Math.round(n):Math.round(n/5)*5,ft=n=>n<5000?Math.round(n/100)*100:Math.round(n/1000)*1000;
@@ -434,14 +434,17 @@ function caption(p){const r=p.route;return !r?'':p.phase==='arriving'?'from '+r.
 function where(p){const w=S.settings.width/2,q=p.off/w;
  const side=q<-.6?'far left':q<-.2?'left of center':q>.6?'far right':q>.2?'right of center':'straight out';
  const up=p.el<3?'just above the horizon':p.el<12?'low':p.el<35?'partway up':'high up';return 'Look '+side+', '+up}
-function pick(){const v=S.planes.filter(p=>p.visible);const pinned=S.planes.find(p=>p.hex===pin);if(pinned)return pinned;pin=null;
+function best(){const v=S.planes.filter(p=>p.visible);
  // A plane right over the house beats anything in the window, during and for a few minutes after.
  const o=S.flyover;if(o){const live=S.planes.find(p=>p.hex===o.hex);return o.over?live||o:{...(live||o),flewOver:o,gone:!live}}
  const rank=p=>p.miles+(p.phase==='arriving'||p.phase==='departing'?0:8)+(p.light?4:0);
  // Nothing easy to spot? Then name whatever is drawn in the window, and say why it's hard to see.
  return (v.length?v:S.planes.filter(p=>p.inWindow)).sort((a,b)=>rank(a)-rank(b))[0]}
+// A tapped plane wins. After a tap to deselect, stay quiet until the page would pick a different plane.
+function pick(){const pinned=S.planes.find(p=>p.hex===pin);if(pinned)return pinned;pin=null;
+ const f=best();if(f?.hex!==quiet)quiet=null;return f&&quiet?undefined:f}
 function side(p){return Math.abs(p.off)>120?'behind you':p.off<0?'to your left':'to your right'}
-const toggle=hex=>{pin=pin===hex?null:hex;draw()};
+const toggle=hex=>{if(pick()?.hex===hex){pin=null;quiet=best()?.hex??null}else{pin=hex;quiet=null}draw()};
 // Seen from above, nose up.
 const TOPS={
  jet:'<path d="M24 2q3 3 3 9v7l18 11v4l-18-5v9l6 5v3l-9-2-9 2v-3l6-5v-9L3 33v-4l18-11v-7q0-6 3-9z"/>',
@@ -522,6 +525,7 @@ function draw(){
  if(f){const at=f.flewOver||f;$('name').textContent=f.name;$('what').textContent=f.gone?doing(f).replace(/ in about .*/,''):doing(f);
   $('how').textContent=[f.name===f.type?f.reg:f.type,num(ft(at.agl))+' ft up'+(f.flewOver?' as it passed':''),f.flewOver||f.overhead?'':mi(f.miles)<1?'under a mile away':mi(f.miles)+(mi(f.miles)===1?' mile':' miles')+' away'].filter(Boolean).join(', ')+'. '+(f.flewOver||f.overhead?'':!f.inWindow?'Out of the window\u2019s view, '+side(f)+'.':f.visible?where(f)+'.':f.hill?'Behind the hills.':f.cloud?'Above the clouds, so you probably can\u2019t see it.':'Probably too far to see.');
   document.querySelectorAll('[data-m]').forEach(b=>{b.onclick=()=>mark(f.hex,b.dataset.m);b.classList.toggle('done',marked[f.hex]===b.dataset.m)})}
+ else if(quiet){$('name').textContent='';$('what').textContent='';$('how').textContent='Tap a plane to read about it.'}
  else{const next=S.planes.filter(p=>p.phase==='arriving'&&!p.light).sort((a,b)=>a.etaMin-b.etaMin)[0];
   $('name').textContent=S.updated?'Nothing in view':'Looking for planes';
   $('what').textContent=next?'Next: '+next.name+(next.route?' from '+next.route.origin.city:'')+', landing in about '+next.etaMin+' min':'';
