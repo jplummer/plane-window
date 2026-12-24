@@ -27,6 +27,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Open questions
 
+- Should the window view space directions the way the map does? It spaces degrees evenly, and the map doesn't, so the two line up only at the center and the edges.
 - Does the map's scale work on real traffic? It gives near distances more room than far ones, so a plane's path can look slightly bent.
 - How often do the public feeds lose planes low on approach?
 - How far away can we spot small planes? The script guesses 6 miles.
@@ -68,6 +69,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
+- [x] 2026-12-24: Put the airport marker's point exactly on the airport's direction, with the label beside it.
 - [x] 2026-12-24: Remove the three marking buttons and what they logged.
 - [x] 2026-12-24: Add a slider for how the screen is split. On a short map everything flattens, so the wedge still reaches the corners.
 - [x] 2026-12-24: Deselect a plane by tapping it again. The page stays quiet until it would pick a different plane.

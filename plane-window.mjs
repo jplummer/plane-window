@@ -370,7 +370,9 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 #hills{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#hills path{fill:var(--paper);stroke:var(--mid);stroke-width:1.25;vector-effect:non-scaling-stroke;stroke-linejoin:round}#hills path:last-child{stroke:var(--ink);stroke-width:1.75}
 #marks{position:absolute;inset:0 0 auto;height:30px;font-size:14px;color:var(--mid);overflow:hidden}
 #marks span{position:absolute;top:5px;transform:translateX(-50%);white-space:nowrap}
-#marks .eug{color:var(--ink);font-weight:600}
+/* The triangle's point marks the airport; the label hangs beside it. */
+#marks .eug{color:var(--ink);font-weight:600;transform:none;padding-left:10px}
+#marks .eug::before{content:"";position:absolute;left:-6px;top:4px;border:solid transparent;border-width:0 6px 10px;border-bottom-color:var(--ink)}
 .plane{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform 5s linear;cursor:pointer}
 .plane.new,.still .plane,.still .blip{transition:none}.plane svg{width:44px;height:44px;display:block;fill:currentColor}
 .plane b{position:absolute;bottom:38px;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
@@ -517,7 +519,7 @@ function draw(){
  for(const h in els)if(!keep[h]){els[h].remove();delete els[h]}
  const marks=$('marks');marks.textContent='';
  for(const [d,n] of [[0,'N'],[45,'NE'],[90,'E'],[135,'SE'],[180,'S'],[225,'SW'],[270,'W'],[315,'NW']]){const o=((d-S.settings.facing+540)%360)-180;if(Math.abs(o)<S.settings.width/2-2){const s=el('span',n);s.style.left=xOf(o)+'px';marks.append(s)}}
- if(Math.abs(S.airportOff)<S.settings.width/2){const s=el('span','\u25b2 '+S.airport,'eug');s.style.left=xOf(S.airportOff)+'px';marks.append(s)}
+ if(Math.abs(S.airportOff)<S.settings.width/2){const s=el('span',S.airport,'eug');s.style.left=xOf(S.airportOff)+'px';marks.append(s)}
  const over=f&&(f.flewOver?(f.flewOver.el>40?'Flew over ':'Flew past ')+ago(f.flewOver.at):f.overhead?(f.el>40?'Right overhead':'Close by'):'');$('when').hidden=!over;$('when').textContent=over||'';
  if(f){const at=f.flewOver||f;$('name').textContent=f.name;$('what').textContent=f.gone?doing(f).replace(/ in about .*/,''):doing(f);
   $('how').textContent=[f.name===f.type?f.reg:f.type,num(ft(at.agl))+' ft up'+(f.flewOver?' as it passed':''),f.flewOver||f.overhead?'':mi(f.miles)<1?'under a mile away':mi(f.miles)+(mi(f.miles)===1?' mile':' miles')+' away'].filter(Boolean).join(', ')+'. '+(f.flewOver||f.overhead?'':!f.inWindow?'Out of the window\u2019s view, '+side(f)+'.':f.visible?where(f)+'.':f.hill?'Behind the hills.':f.cloud?'Above the clouds, so you probably can\u2019t see it.':'Probably too far to see.');}
