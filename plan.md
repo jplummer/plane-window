@@ -6,6 +6,29 @@ Identify the planes going in and out of EUG as seen from our main windows.
 
 Started 2026-12-23. The web page works on live data and is ready for a week's trial on a tablet by the window. No hardware chosen. The code is public at https://github.com/jplummer/plane-window. Notes that would give away the house's location are in plan.local.md, which Git ignores.
 
+## Where this is going
+
+Written 2026-12-24, while still thinking it through. The phases are being worked out.
+
+The finished product is a picture frame on the wall. Inside are an e-ink display and a small Wi-Fi computer that does everything itself. No web service or other computer runs behind it, only the public sources it looks things up in. The iPad page is the step before that, and the place to work out the experience.
+
+Setup should feel like a product:
+
+- A location and a heading are enough. Everything else follows from them: which airports are in view, ground height, hills, the weather station, and where to search for planes.
+- Never ask which airport to watch. Work it out, and allow for several in view or none.
+- Get the location and heading automatically where possible. Ask only when that fails.
+- Moving to a new home, or to another window, should be as easy as the first setup.
+
+What makes that hard:
+
+- A frame has no GPS or compass of its own. A phone has both, so the phone is the likely setup tool.
+- Browsers share location and compass readings only with secure (HTTPS) pages. A page served by the frame or the Mac is plain HTTP.
+- The frame's heading isn't the window's. What matters is the way the window looks.
+- Compasses can be off indoors, so the person needs a way to check and correct the heading.
+- Looking up a location from nearby Wi-Fi networks is possible, but free coverage is patchy, and it sends the network list to someone else.
+- E-ink is slow and has few greys. Planes can't glide, and there may be nothing to tap.
+- The home location stays private. The plane feeds never receive it, and setup shouldn't change that.
+
 ## Open tasks
 
 - [ ] Check whether planes just above the horizon toward EUG are visible, or whether trees and roofs hide them. This decides whether landings or departures are the main show.
@@ -19,11 +42,11 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 - Use the Poem/1 clock as a first e-paper screen (see ~/Projects/poem-too). It asks its server for text once a minute, two lines at a time, so it could name the plane but not draw the sky.
 - Have pointer-bot point at the plane while the screen names it (see ~/Projects/pointer-bot).
 - Add a USB ADS-B receiver and antenna in the window, if the public feeds lose planes near the ground.
-- Get location and direction from the iPad itself (idea from 2026-12-23). A "Use this iPad" button could fill in the settings, or the view could follow the iPad as you turn it.
-  - Safari allows both, but only over HTTPS, and it asks permission for each. The compass request has to come from a tap. The page is plain HTTP on the local network today, so it needs a trusted certificate first.
-  - Safari's compass reading is `webkitCompassHeading`, which is nonstandard. Check whether it's relative to magnetic or true north. The gap is about 15° around Eugene. ~/Projects/pointer-ar has code for the correction (`WorldMagneticModel.swift`).
-  - The reading is for the top edge of the iPad, so account for landscape and for the screen facing into the room. Metal stands and magnetic covers can throw it off.
-  - To follow the iPad to a new place, the server would need to work out planes and hills per viewer. Today it assumes one location.
+- Notes for getting location and heading from an iPad or phone (see "Where this is going"):
+  - Safari asks permission for each, and the compass request has to come from a tap.
+  - Safari's compass reading is `webkitCompassHeading`, which is nonstandard. Check on a device whether it's relative to magnetic or true north. The gap is about 15° around Eugene. ~/Projects/pointer-ar has code for the correction (`WorldMagneticModel.swift`).
+  - The reading is for the top edge of the device, so account for landscape. Metal stands and magnetic covers can throw it off.
+- Airport list: OurAirports (https://ourairports.com/data/) has coordinates, elevation, and runways. The 700 US airports with scheduled service trim down to about 30 KB, small enough to ship with the script.
 
 ## Open questions
 
@@ -71,6 +94,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
+- [x] 2026-12-24: Write down where the project is headed.
 - [x] 2026-12-24: Stop calling a plane ours when it's using a neighboring airport. Checked on live traffic at LAX.
 - [x] 2026-12-24: Move the headline to the top of the map, next to the window view, and let the map show behind the footer.
 - [x] 2026-12-24: Add a second, more current source for routes, so most landings and departures show a city.
