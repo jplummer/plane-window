@@ -3,6 +3,7 @@
 //
 //   node plane-window.mjs          live planes
 //   node plane-window.mjs --demo   made-up planes, for checking the display
+//   npm run dev                    live planes, restarting when the code changes
 //
 // Then open the address it prints on any device on the same network.
 // Needs Node 18 or newer. No packages to install.
@@ -18,6 +19,7 @@ import http from 'node:http';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { skyline, hillsBefore } from './terrain.mjs';
 
@@ -176,7 +178,16 @@ const bump = ev => {
   if (d !== tally.day) tally = { day: d, crossed: 0, spottable: 0, right: 0, wrong: 0, unseen: 0 };
   if (ev in tally) tally[ev]++;
 };
-try { for (const l of fs.readFileSync(LOG_FILE, 'utf8').split('\n')) if (l.startsWith(tally.day)) bump(l.split(',')[1]); } catch {}
+// A restart shouldn't count the planes already in the window a second time.
+const recent = new Map();   // event + registration -> time logged
+try {
+  for (const l of fs.readFileSync(LOG_FILE, 'utf8').split('\n')) {
+    const [time, ev, , reg] = l.split(',');
+    if (l.startsWith(tally.day)) bump(ev);
+    if (reg) recent.set(ev + reg, new Date(time.replace(' ', 'T')).getTime());
+  }
+} catch {}
+const justLogged = (ev, p) => Date.now() - (recent.get(ev + p.reg) ?? 0) < 10 * 6e4;
 function log(ev, p) {
   const row = [localStamp(), ev, p.callsign, p.reg, p.type, p.phase, p.route?.origin.iata, p.route?.destination.iata,
     Math.round(p.az), p.el.toFixed(1), p.miles.toFixed(1), weather?.ceiling]
@@ -231,8 +242,8 @@ function ingest(list, feed) {
       if (!m.crossedAt || Date.now() - m.lastInWindow > 10 * 6e4) { m.crossedAt = Date.now(); m.logged = m.spotted = false; }
       m.lastInWindow = Date.now();
       // Give the route lookup a moment before writing the row.
-      if (!m.logged && Date.now() - m.crossedAt > 8000) { log('crossed', p); m.logged = true; }
-      if (m.logged && !m.spotted && p.visible) { log('spottable', p); m.spotted = true; }
+      if (!m.logged && Date.now() - m.crossedAt > 8000) { if (!justLogged('crossed', p)) log('crossed', p); m.logged = true; }
+      if (m.logged && !m.spotted && p.visible) { if (!justLogged('spottable', p)) log('spottable', p); m.spotted = true; }
       lastSeen = { name: p.name, phase: p.phase, route: p.route, type: p.type, at: Date.now() };
     }
   }
@@ -277,7 +288,7 @@ function demoPlanes() {
 // ---------- web server ----------
 const readBody = req => new Promise((ok, no) => { let b = ''; req.on('data', d => { b += d; if (b.length > 2000) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(b)); req.on('error', no); });
 function snapshot() {
-  return { ...state, now: Date.now(), settings, hasHills: !!hills, weather, tally, lastSeen, demo: DEMO,
+  return { ...state, now: Date.now(), settings, version: PAGE_VERSION, hasHills: !!hills, weather, tally, lastSeen, demo: DEMO,
     eugOff: angleDiff(bearing(HOME, EUG), settings.facing), night: sunAltitude(Date.now(), HOME.lat, HOME.lon) < -4 };
 }
 const server = http.createServer(async (req, res) => {
@@ -351,7 +362,7 @@ input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;co
 <footer><span id="warn" hidden></span><span id="count"></span><span>Planes: <a href="https://adsb.fi">adsb.fi</a> or <a href="https://adsb.lol">adsb.lol</a>. Routes: <a href="https://www.adsbdb.com">adsbdb</a></span>
 <details><summary>Adjust the window</summary><form id="set"><label>Center, in compass degrees<input name="facing" type="number" min="0" max="359" required></label><label>Width of view, in degrees<input name="width" type="number" min="30" max="180" required></label><button class="act">Save</button><span>West is 270. If planes show up left of where you see them, lower the center.</span></form></details></footer>
 <script>
-const $=i=>document.getElementById(i),sky=$('sky');let S=null,pin=null,marked={},els={},missed=0;
+const $=i=>document.getElementById(i),sky=$('sky');let S=null,version='',pin=null,marked={},els={},missed=0;
 const MAXEL=60,yOf=el=>(1-(Math.sqrt(Math.min(MAXEL,Math.max(0,el))+.25)-.5)/(Math.sqrt(MAXEL+.25)-.5)*.8)*(sky.clientHeight-26);
 const xOf=off=>(off/S.settings.width+.5)*sky.clientWidth;
 const mi=n=>n<10?Math.round(n):Math.round(n/5)*5,ft=n=>n<5000?Math.round(n/100)*100:Math.round(n/1000)*1000;
@@ -436,9 +447,12 @@ const ago=t=>{const m=Math.round((S.now-t)/6e4);return m<1?'just now':m<60?m+' m
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});
 async function mark(hex,m){if(marked[hex]===m)return;const r=await post('/api/mark',{hex,mark:m});if(r.ok){marked[hex]=m;S=await r.json();draw()}}
 $('set').onsubmit=async e=>{e.preventDefault();const f=e.target;const r=await post('/api/settings',{facing:+f.facing.value,width:+f.width.value});if(r.ok){document.activeElement.blur();S=await r.json();draw()}};
-async function tick(){try{const r=await fetch('/api/state');S=await r.json();missed=0;draw()}catch{if(++missed>2){$('warn').hidden=false;$('warn').textContent='Lost the connection to the server'}}setTimeout(tick,S&&S.demo?2000:5000)}
+async function tick(){try{const r=await fetch('/api/state');S=await r.json();missed=0;if(!version)version=S.version;else if(version!==S.version)return location.reload();draw()}catch{if(++missed>2){$('warn').hidden=false;$('warn').textContent='Lost the connection to the server'}}setTimeout(tick,S&&S.demo?2000:5000)}
 addEventListener('resize',()=>S&&draw());tick();
 </script></body></html>`;
+
+// Open pages compare this with the version they loaded, and reload when it changes.
+const PAGE_VERSION = createHash('sha256').update(PAGE).digest('hex').slice(0, 12);
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!DEMO && !hasHome) {

@@ -50,7 +50,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 - `plane-window-settings.json`: the home location, plus the window center and width saved from the page.
 - `plane-window-skyline.json`: the hills around the house, worked out once by `terrain.mjs` from public elevation maps. Bare ground only.
-- `plane-window-log.csv`: one row per plane that crosses the window, plus the marks.
+- `plane-window-log.csv`: a `crossed` row when a plane enters the window, a `spottable` row when it should be easy to see (close enough, below the clouds, not behind a hill), plus the marks.
 
 ### Prior art
 
@@ -58,6 +58,11 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
+- [x] 2026-12-23: Restart the server and reload open pages when the code changes (`npm run dev`).
+- [x] 2026-12-23: Show an icon for the kind of aircraft, on the sky and in the Nearby list.
+- [x] 2026-12-23: Name and count every plane in the window, including ones that are hard to see. Before this, the page could say "Nothing in view" while drawing a plane, and the count stayed at zero.
+- [x] 2026-12-23: Caption planes with where they're from or going.
+- [x] 2026-12-23: Publish the repo.
 - [x] 2026-12-23: Draw the hills behind the planes.
 - [x] 2026-12-23: Move the location out of the script and the shared notes.
 - [x] 2026-12-23: Build the web page and try it on live planes.

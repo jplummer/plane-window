@@ -1,0 +1,11 @@
+{
+  "name": "plane-window",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=18.11" },
+  "scripts": {
+    "start": "node plane-window.mjs",
+    "dev": "node --watch --watch-preserve-output plane-window.mjs",
+    "demo": "node plane-window.mjs --demo"
+  }
+}

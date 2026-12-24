@@ -6,7 +6,7 @@ It's built for Eugene, Oregon, and its airport, EUG.
 
 ## Try it
 
-You need Node 18 or newer. There are no packages to install.
+You need Node 18.11 or newer. There are no packages to install.
 
 ```
 node plane-window.mjs --demo
@@ -25,6 +25,10 @@ If planes show up to one side of where you see them, open "Adjust the window" on
 Anyone on your network can open the page. Don't put it on the open internet: it shows how far each plane is from your home.
 
 To use another airport, change `EUG` near the top of the script, the `KEUG` weather address, and the places the page says "EUG."
+
+## Work on it
+
+Run `npm run dev`. When you save a change to the code, the server restarts and any open page reloads itself.
 
 ## Keep your location private
 
