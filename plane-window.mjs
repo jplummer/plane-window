@@ -369,7 +369,7 @@ const PAGE = String.raw`<!doctype html><html lang="en"><head><meta charset="utf-
 .night{--paper:#101413;--ground:#222927;--ink:#d5dad7;--mid:#909995;--line:#3c4441}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;min-height:100dvh}
-#sky{position:relative;flex:none;height:38vh;height:38dvh;min-height:230px;overflow:hidden;border-bottom:3px solid var(--ink)}
+#sky{position:relative;flex:none;height:calc(var(--split,38)*1vh);height:calc(var(--split,38)*1dvh);min-height:150px;overflow:hidden;border-bottom:3px solid var(--ink)}
 .rule{position:absolute;left:0;right:0;border-top:1px dotted var(--line);font-size:13px;color:var(--mid);padding-left:12px}
 .ceil{position:absolute;right:12px;top:10px;font-size:14px;color:var(--mid)}
 #hills{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#hills path{fill:var(--paper);stroke:var(--mid);stroke-width:1.25;vector-effect:non-scaling-stroke;stroke-linejoin:round}#hills path:last-child{stroke:var(--ink);stroke-width:1.75}
@@ -377,14 +377,14 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 #marks span{position:absolute;top:5px;transform:translateX(-50%);white-space:nowrap}
 #marks .eug{color:var(--ink);font-weight:600}
 .plane{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform 5s linear;cursor:pointer}
-.plane.new{transition:none}.plane svg{width:44px;height:44px;display:block;fill:currentColor}
+.plane.new,.still .plane,.still .blip{transition:none}.plane svg{width:44px;height:44px;display:block;fill:currentColor}
 .plane b{position:absolute;bottom:38px;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
 .plane b i{display:block;font-style:normal;font-weight:400;font-size:13px}
 .plane.dim{color:var(--mid);opacity:.6}.plane.dim svg{fill:none;stroke:currentColor;stroke-width:1.5}
 .plane.on b{font-weight:700;font-size:17px;bottom:48px}.plane.on::after{content:"";position:absolute;inset:0;border:2px solid var(--ink);border-radius:50%}
 .plane.on.dim{opacity:1}.plane.edgeL b{left:24px;transform:none;text-align:left}.plane.edgeR b{left:auto;right:24px;transform:none;text-align:right}
 /* The wedge matches the window view above it; everything the window can't see is grey. */
-#map{--mid:#434b48;background:var(--ground);position:relative;flex:1 0 auto;min-height:440px;overflow:hidden}
+#map{--mid:#434b48;background:var(--ground);position:relative;flex:1 0 auto;min-height:270px;overflow:hidden}
 #ground{position:absolute;inset:0;width:100%;height:100%;font-size:13px;fill:var(--mid)}
 .night #map{--mid:#a0a9a5}
 #ground .view{fill:var(--paper)}#ground .ring{fill:none;stroke:var(--mid);stroke-opacity:.45;stroke-dasharray:2 4}
@@ -408,14 +408,15 @@ footer a{color:inherit}#facts{margin-left:auto;display:flex;flex-wrap:wrap;gap:4
 /* Opens over the map, so the view being adjusted keeps its size. */
 details form{position:absolute;z-index:3;left:12px;bottom:100%;max-width:min(560px,calc(100vw - 24px));background:var(--paper);border:1.5px solid var(--ink);border-radius:4px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px 16px;font-size:16px;color:var(--ink)}
 input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;color:inherit;border:1.5px solid var(--ink);border-radius:4px;margin-left:6px}
+#split{display:flex;align-items:center;gap:10px}#split input{width:220px;border:0;padding:0;margin:0;accent-color:var(--ink)}
 #warn{color:var(--ink);font-weight:600}[hidden]{display:none!important}
-@media(max-width:700px){#map{min-height:540px}#info{left:16px;right:16px;max-width:none}footer{padding:4px 16px 14px}#sky{height:36vh}}
+@media(max-width:700px){#map{min-height:480px}#info{left:16px;right:16px;max-width:none}footer{padding:4px 16px 14px}}
 @media(prefers-reduced-motion:reduce){.plane,.blip{transition:none}}
 </style></head><body>
 <div id="sky" aria-label="The sky as seen from the window"></div>
 <main id="map" aria-label="Map from above, turned so the way the window looks is up"><div id="marks" aria-hidden="true"></div><section id="info" aria-live="polite"><p id="when" hidden></p><h1 id="name">Looking for planes</h1><p id="what"></p><p id="how"></p>
 <div id="btns" hidden><button class="act" data-m="right">That's right</button><button class="act" data-m="wrong">Wrong plane</button><button class="act" data-m="unseen">Can't see it</button></div></section></main>
-<footer><details><summary>Adjust the view</summary><form id="set"><label>Center, in compass degrees<input name="facing" type="number" min="0" max="359" required></label><label>Width of view, in degrees<input name="width" type="number" min="30" max="180" required></label><button class="act">Save</button><span>West is 270. If planes show up left of where you see them, lower the center.</span></form></details>
+<footer><details><summary>Adjust the view</summary><form id="set"><label id="split">Map<input name="split" type="range" min="20" max="60" aria-label="Height of the window view, as a percentage of the screen">Window</label><span>Drag toward the one you want bigger. Each device keeps its own.</span><label>Center, in compass degrees<input name="facing" type="number" min="0" max="359" required></label><label>Width of view, in degrees<input name="width" type="number" min="30" max="180" required></label><button class="act">Save</button><span>West is 270. If planes show up left of where you see them, lower the center.</span></form></details>
 <span id="warn" hidden></span><div id="facts"><span id="count"></span><span>Planes: <a href="https://adsb.fi">adsb.fi</a> or <a href="https://adsb.lol">adsb.lol</a>. Routes: <a href="https://www.adsbdb.com">adsbdb</a></span></div></footer>
 <script>
 const $=i=>document.getElementById(i),sky=$('sky');let S=null,version='',pin=null,quiet=null,marked={},els={},blips={},missed=0;
@@ -473,16 +474,18 @@ function drawHills(){sky.querySelector('#hills')?.remove();if(!hills)return;
 // The map. The house sits where lines from it, along the edges of the view, meet the bottom corners of the window above.
 function drawMap(f){
  const m=$('map'),w=m.clientWidth,h=m.clientHeight,rad=Math.PI/180,half=S.settings.width/2*rad;
- const cx=w/2,cy=Math.max(90,Math.min(h*.78,cx/Math.tan(half)));
+ const cx=w/2,full=Math.max(90,cx/Math.tan(half)),cy=Math.min(h*.78,full);
+ // On a short map, flatten everything, as if tilted away, so the wedge still reaches the corners.
+ const flat=cy/full;
  // Most of what matters is within 10 miles, so near distances get more room than far ones. Directions stay true.
  const out=mi=>Math.max(cx,300)*Math.pow(mi/46,.65);   // the feeds are searched to 46 miles
- const at=(off,mi)=>[cx+out(mi)*Math.sin(off*rad),cy-out(mi)*Math.cos(off*rad)];
- const far=w+h,[lx,ly]=[cx-far*Math.sin(half),cy-far*Math.cos(half)],[ax,ay]=at(S.airportOff,S.airportMiles);
+ const at=(off,mi)=>[cx+out(mi)*Math.sin(off*rad),cy-out(mi)*Math.cos(off*rad)*flat];
+ const far=w+h,[lx,ly]=[cx-far*Math.sin(half),cy-far*Math.cos(half)*flat],[ax,ay]=at(S.airportOff,S.airportMiles);
  let g='<path class="view" d="M'+cx+' '+cy+'L'+lx+' '+ly+'L'+lx+' '+-far+'L'+(w-lx)+' '+-far+'L'+(w-lx)+' '+ly+'Z"/>';
- for(const mi of [2,5,10,20,40])g+='<circle class="ring" cx="'+cx+'" cy="'+cy+'" r="'+out(mi)+'"/><text x="'+(cx+out(mi)+4)+'" y="'+(cy+14)+'">'+mi+' mi</text>';
- const tilt=90-S.settings.width/2;
- g+='<text text-anchor="middle" transform="translate('+(cx-cy*.5*Math.tan(half))+' '+cy*.5+') rotate('+tilt+') translate(0 -8)">What the window sees</text>';
- g+='<g transform="translate('+ax+' '+ay+') rotate('+-S.settings.facing+')"><path class="runway" d="M-3-9V7M3-7V9"/></g><text class="you" x="'+(ax+12)+'" y="'+(ay+5)+'"></text>';
+ for(const mi of [2,5,10,20,40])g+='<ellipse class="ring" cx="'+cx+'" cy="'+cy+'" rx="'+out(mi)+'" ry="'+out(mi)*flat+'"/><text x="'+(cx+out(mi)+4)+'" y="'+(cy+14)+'">'+mi+' mi</text>';
+ const tilt=Math.atan2(Math.cos(half)*flat,Math.sin(half))/rad;
+ g+='<text text-anchor="middle" transform="translate('+(cx-cy*.5*Math.tan(half)/flat)+' '+cy*.5+') rotate('+tilt+') translate(0 -8)">What the window sees</text>';
+ g+='<g transform="translate('+ax+' '+ay+') scale(1 '+flat+') rotate('+-S.settings.facing+')"><path class="runway" d="M-3-9V7M3-7V9"/></g><text class="you" x="'+(ax+12)+'" y="'+(ay+5)+'"></text>';
  g+='<circle cx="'+cx+'" cy="'+cy+'" r="5" style="fill:var(--ink)"/><text class="you" text-anchor="end" x="'+(cx-10)+'" y="'+(cy+16)+'">You</text>';
  let svg=$('ground');if(!svg){svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id='ground';svg.setAttribute('aria-hidden','true');m.prepend(svg)}
  svg.innerHTML=g;svg.querySelector('.you').textContent=S.airport;
@@ -491,7 +494,8 @@ function drawMap(f){
   keep[p.hex]=1;let e=blips[p.hex];
   if(!e){e=blips[p.hex]=el('button',null,'blip new');e.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><g>'+TOPS[p.kind]+'</g></svg>';e.append(el('b'));e.onclick=()=>toggle(p.hex);m.append(e);setTimeout(()=>e.classList.remove('new'),60)}
   e.style.transform='translate('+x+'px,'+y+'px)';
-  e.querySelector('g').setAttribute('transform','rotate('+(p.track-S.settings.facing)+' 24 24)'+(p.light?' translate(6 6) scale(.75)':''));
+  const turn=(p.track-S.settings.facing)*rad;
+  e.querySelector('g').setAttribute('transform','rotate('+Math.atan2(Math.sin(turn),Math.cos(turn)*flat)/rad+' 24 24)'+(p.light?' translate(6 6) scale(.75)':''));
   // Outlined means the same as it does in the window: there, but you can't see it.
   e.classList.toggle('dim',p.inWindow&&!p.visible);e.classList.toggle('on',p.hex===f?.hex);e.classList.toggle('flip',x>w-170);
   const b=e.querySelector('b');b.textContent=p.name;
@@ -540,7 +544,12 @@ const post=(u,b)=>fetch(u,{method:'POST',headers:{'content-type':'application/js
 async function mark(hex,m){if(marked[hex]===m)return;const r=await post('/api/mark',{hex,mark:m});if(r.ok){marked[hex]=m;S=await r.json();draw()}}
 $('set').onsubmit=async e=>{e.preventDefault();const f=e.target;const r=await post('/api/settings',{facing:+f.facing.value,width:+f.width.value});if(r.ok){document.activeElement.blur();S=await r.json();draw()}};
 async function tick(){try{const r=await fetch('/api/state');S=await r.json();missed=0;if(!version)version=S.version;else if(version!==S.version)return location.reload();draw()}catch{if(++missed>2){$('warn').hidden=false;$('warn').textContent='Lost the connection to the server'}}setTimeout(tick,S&&S.demo?2000:5000)}
-addEventListener('resize',()=>S&&draw());tick();
+// Move the planes with the view while it's being resized, without the usual glide.
+let settle;const redraw=()=>{if(!S)return;document.body.classList.add('still');draw();clearTimeout(settle);settle=setTimeout(()=>document.body.classList.remove('still'),150)};
+const setSplit=n=>document.documentElement.style.setProperty('--split',n);
+const range=$('set').split;range.value=38;try{const n=+localStorage.getItem('split');if(n>=20&&n<=60){range.value=n;setSplit(n)}}catch{}
+range.oninput=()=>{setSplit(range.value);try{localStorage.setItem('split',range.value)}catch{}redraw()};
+addEventListener('resize',redraw);tick();
 </script></body></html>`;
 
 // Open pages compare this with the version they loaded, and reload when it changes.

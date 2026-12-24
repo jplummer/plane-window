@@ -67,6 +67,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
+- [x] 2026-12-24: Add a slider for how the screen is split. On a short map everything flattens, so the wedge still reaches the corners.
 - [x] 2026-12-24: Deselect a plane by tapping it again. The page stays quiet until it would pick a different plane.
 - [x] 2026-12-24: Shade the map outside the wedge instead of inside, drop the wedge's heavy edges, and move statistics and sources to the right.
 - [x] 2026-12-24: Add a map under the window view, in place of the Nearby list. Labels may overlap, as on an air traffic display.
