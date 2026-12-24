@@ -42,13 +42,13 @@ const readSettings = file => {
 };
 const saved = readSettings(SETTINGS_FILE);
 const hasHome = [saved.home?.lat, saved.home?.lon, saved.home?.elevFt].every(Number.isFinite);
-// The demo runs without your location, from the viewpoint in the example file.
-const base = hasHome ? saved : readSettings(EXAMPLE_FILE);
+// The demo never uses your location, so its screenshots are safe to share. It runs from the viewpoint in the example file.
+const base = DEMO || !hasHome ? readSettings(EXAMPLE_FILE) : saved;
 const HOME = base.home ?? { lat: EUG.lat, lon: EUG.lon, elevFt: EUG.elevFt };
 
 let hills = null;
 async function loadHills() {
-  const file = path.join(HERE, hasHome ? 'plane-window-skyline.json' : 'plane-window-skyline-demo.json');
+  const file = path.join(HERE, DEMO ? 'plane-window-skyline-demo.json' : 'plane-window-skyline.json');
   try { hills = await skyline(HOME, file); }
   catch (e) { console.error('No terrain yet:', e.message); setTimeout(loadHills, 10 * 6e4); }
 }
@@ -309,7 +309,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.url === '/api/settings' && Number.isFinite(b.facing) && Number.isFinite(b.width)) {
         settings = { facing: ((Math.round(b.facing) % 360) + 360) % 360, width: Math.min(180, Math.max(30, Math.round(b.width))) };
-        fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ ...saved, ...settings }, null, 2) + '\n');
+        if (!DEMO) fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ ...saved, ...settings }, null, 2) + '\n');
         if (DEMO) ingest(demoPlanes(), 'demo'); else state.planes.forEach(p => { p.off = angleDiff(p.az, settings.facing); p.inWindow = Math.abs(p.off) <= settings.width / 2 && p.el > 0.3; p.visible = p.inWindow && !p.cloud && !p.far && !p.hill; });
         return json(200, snapshot());
       }

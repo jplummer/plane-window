@@ -12,7 +12,7 @@ You need Node 18.11 or newer. There are no packages to install.
 node plane-window.mjs --demo
 ```
 
-Open the address it prints. The demo uses made-up planes, seen from Skinner Butte.
+Open the address it prints. The demo uses made-up planes, seen from Skinner Butte. It never uses your own location.
 
 ## Use it for your window
 
@@ -32,7 +32,7 @@ Run `npm run dev`. When you save a change to the code, the server restarts and a
 
 ## Keep your location private
 
-Your settings file, the log (`plane-window-log.csv`), and the saved skyline (`plane-window-skyline.json`) all reveal where you live. Git ignores them. A screenshot of the page can give it away too, since it shows your hills and how far off each plane is.
+Your settings file, the log (`plane-window-log.csv`), and the saved skyline (`plane-window-skyline.json`) all reveal where you live. Git ignores them. A screenshot of the page can give it away too, since it shows your hills and how far off each plane is. Take screenshots to share from the demo.
 
 ## Where the data comes from
 
