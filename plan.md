@@ -18,6 +18,8 @@ Setup should feel like a product:
 - Never ask which airport to watch. Work it out, and allow for several in view or none.
 - Get the location and heading automatically where possible. Ask only when that fails.
 - Moving to a new home, or to another window, should be as easy as the first setup.
+- The device serves the whole setup. Nothing may depend on an outside page or app.
+- Some windows have no airport in view, and some have several. Keep the split between window and map adjustable, since people will want different amounts of each.
 
 What makes that hard:
 
@@ -25,6 +27,8 @@ What makes that hard:
 - Browsers share location and compass readings only with secure (HTTPS) pages. A page served by the frame or the Mac is plain HTTP.
 - The frame's heading isn't the window's. What matters is the way the window looks.
 - Compasses can be off indoors, so the person needs a way to check and correct the heading.
+- Trees and buildings shape what a person sees more than hills do, and we have no data on them. So "turn the wedge until it matches your view" is a hard thing to ask. Tapping the wall the window is on may be easier.
+- A photo of the view could show the trees and roofs. It might carry its own location and heading too, but Safari has been reported to strip location from uploads. Test it on a device.
 - Looking up a location from nearby Wi-Fi networks is possible, but free coverage is patchy, and it sends the network list to someone else.
 - E-ink is slow and has few greys. Planes can't glide, and there may be nothing to tap.
 - The home location stays private. The plane feeds never receive it, and setup shouldn't change that.
@@ -46,6 +50,8 @@ What makes that hard:
   - Safari asks permission for each, and the compass request has to come from a tap.
   - Safari's compass reading is `webkitCompassHeading`, which is nonstandard. Check on a device whether it's relative to magnetic or true north. The gap is about 15° around Eugene. ~/Projects/pointer-ar has code for the correction (`WorldMagneticModel.swift`).
   - The reading is for the top edge of the device, so account for landscape. Metal stands and magnetic covers can throw it off.
+- Address lookup: the US Census geocoder is free, needs no key, and worked in a test.
+- Aerial photos: the USGS tiles are free but stop at zoom 16, too coarse to pick out a wall. Look for something sharper.
 - Airport list: OurAirports (https://ourairports.com/data/) has coordinates, elevation, and runways. The 700 US airports with scheduled service trim down to about 30 KB, small enough to ship with the script.
 
 ## Open questions
