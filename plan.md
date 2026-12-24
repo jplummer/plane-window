@@ -63,6 +63,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
+- [x] 2026-12-23: Show both cities on planes flying past. Landings and departures still show one, since EUG is the other end.
 - [x] 2026-12-23: Restart the server and reload open pages when the code changes (`npm run dev`).
 - [x] 2026-12-23: Show an icon for the kind of aircraft, on the sky and in the Nearby list.
 - [x] 2026-12-23: Name and count every plane in the window, including ones that are hard to see. Before this, the page could say "Nothing in view" while drawing a plane, and the count stayed at zero.

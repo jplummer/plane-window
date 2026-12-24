@@ -276,6 +276,7 @@ function demoPlanes() {
   const far = { at: Date.now(), ttl: 1e12 };
   routes.set('TST101', { ...far, route: { airline: 'Example Airlines', origin: place('KSFO', 'SFO', 'San Francisco', 37.62, -122.38), destination: E } });
   routes.set('TST202', { ...far, route: { airline: 'Sample Air', origin: E, destination: place('KDEN', 'DEN', 'Denver', 39.86, -104.67) } });
+  routes.set('TST900', { ...far, route: { airline: 'Placeholder Airways', origin: place('KLAX', 'LAX', 'Los Angeles', 33.94, -118.41), destination: place('KSEA', 'SEA', 'Seattle', 47.45, -122.31) } });
   const A = s % 170, B = s % 240;
   return [
     { hex: 'd1', flight: 'TST101', r: 'N101XX', t: 'E75L', category: 'A3', alt_geom: 1800 - 11.5 * A, baro_rate: -700, ...go(43.99, -123.218, 0, 135, A) },
@@ -373,7 +374,8 @@ function doing(p){const r=p.route;
  if(p.phase==='departing')return r?'Just left EUG for '+r.destination.city:'Just left EUG';
  if(r)return r.origin.city+' to '+r.destination.city+(p.phase==='passing'?', passing over':'');
  return p.phase==='passing'?'Passing over':p.light?(p.eugNm<4?'Flying around EUG':'Flying locally'):'Flying nearby'}
-function caption(p){const r=p.route;return !r?'':p.phase==='arriving'?'from '+r.origin.city:'to '+r.destination.city}
+// EUG is the other end for planes landing or leaving, so only planes flying past need both cities.
+function caption(p){const r=p.route;return !r?'':p.phase==='arriving'?'from '+r.origin.city:p.phase==='departing'?'to '+r.destination.city:r.origin.city+' to '+r.destination.city}
 function where(p){const w=S.settings.width/2,q=p.off/w;
  const side=q<-.6?'far left':q<-.2?'left of center':q>.6?'far right':q>.2?'right of center':'straight out';
  const up=p.el<3?'just above the horizon':p.el<12?'low':p.el<35?'partway up':'high up';return 'Look '+side+', '+up}
