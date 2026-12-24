@@ -1,7 +1,7 @@
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isOverhead, sight, hasLanded, minutesToOver, checkRoute, angleDiff } from './plane-window.mjs';
+import { AIRPORT, isOverhead, sight, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff } from './plane-window.mjs';
 
 test('a plane is overhead only when it is both close and low', () => {
   assert.equal(isOverhead({ miles: 0.4, agl: 2500 }), true);
@@ -42,4 +42,11 @@ test('a high plane passes over only if its path crosses the 5-mile ring', () => 
   assert.equal(minutesToOver({ ...north, track: 200 }), null);                  // misses by 10 miles
   assert.equal(minutesToOver({ ...north, track: 187 }), 3);                     // clips the ring
   assert.equal(minutesToOver({ ...north, miles: 4, track: 0 }), 0);             // inside it
+});
+
+test('a flight with several stops shows the leg next to our airport', () => {
+  const [lga, ord, here] = ['KLGA', 'KORD', AIRPORT.icao].map(icao => ({ icao, lat: 0, lon: 0 }));
+  const legs = [{ origin: lga, destination: ord }, { origin: ord, destination: here }];
+  assert.equal(currentLeg(legs, { agl: 2000, eugNm: 5, track: 0 }, 'arriving').origin, ord);
+  assert.equal(currentLeg(legs, { agl: 2000, eugNm: 5, track: 0 }, 'departing'), null);
 });

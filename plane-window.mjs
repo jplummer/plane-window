@@ -47,7 +47,7 @@ const saved = readSettings(SETTINGS_FILE);
 const hasHome = [saved.home?.lat, saved.home?.lon, saved.home?.elevFt].every(Number.isFinite);
 // The demo never uses your location, so its screenshots are safe to share. It runs from the viewpoint in the example file.
 const base = DEMO || !hasHome ? readSettings(EXAMPLE_FILE) : saved;
-const AIRPORT = { ...EUG, ...base.airport };
+export const AIRPORT = { ...EUG, ...base.airport };
 const HOME = base.home ?? { lat: AIRPORT.lat, lon: AIRPORT.lon, elevFt: AIRPORT.elevFt };
 
 let hills = null;           // null until the maps arrive; the page works without them, and adds them when they do
@@ -156,6 +156,12 @@ export function sight(p, width) {
 // Most planes say when they're on the ground. This catches the ones that don't.
 export const hasLanded = (altitude, p) => altitude === 'ground' || (p.eugNm < 3 && p.agl < 150 && p.gs < 40);
 
+// One flight number can cover several legs, like New York to Chicago to Eugene. Find the one this plane is flying.
+export function currentLeg(legs, p, phase) {
+  for (const leg of legs) if (checkRoute(leg, p, phase)) return leg;
+  return null;
+}
+
 // ---------- outside data ----------
 async function getJson(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(9000), headers: { 'user-agent': 'plane-window (personal project)' } });
@@ -167,7 +173,21 @@ const FEEDS = [
   { name: 'adsb.fi', url: `https://opendata.adsb.fi/api/v3/lat/${AIRPORT.lat}/lon/${AIRPORT.lon}/dist/${RADIUS_NM}` },
   { name: 'adsb.lol', url: `https://api.adsb.lol/v2/point/${AIRPORT.lat}/${AIRPORT.lon}/${RADIUS_NM}` },
 ];
-const routes = new Map();   // callsign -> { at, route }
+// Two route tables. The Virtual Radar Server list, hosted by adsb.lol, is kept current and lists every leg.
+// adsbdb's routes are often out of date, but it knows the airlines' names and some flights the list lacks.
+export async function lookUpRoute(cs) {
+  const orNone = e => { if (e.status === 404) return null; throw e; };
+  const [list, table] = await Promise.allSettled([
+    getJson(`https://vrs-standing-data.adsb.lol/routes/${cs.slice(0, 2)}/${cs}.json`).catch(orNone),
+    getJson('https://api.adsbdb.com/v0/callsign/' + encodeURIComponent(cs)).catch(orNone)]);
+  const stops = (list.value?._airports || []).map(a => ({ icao: a.icao, iata: a.iata, city: a.location, lat: a.lat, lon: a.lon }));
+  const legs = stops.slice(1).map((destination, i) => ({ origin: stops[i], destination }));
+  const f = table.value?.response?.flightroute;
+  const place = a => ({ icao: a.icao_code, iata: a.iata_code, city: a.municipality, lat: a.latitude, lon: a.longitude });
+  if (f) legs.push({ origin: place(f.origin), destination: place(f.destination) });
+  return { airline: f?.airline?.name || null, legs, complete: list.status === 'fulfilled' && table.status === 'fulfilled' };
+}
+const routes = new Map();   // callsign -> { at, ttl, route: { airline, legs } }
 let routeBusy = 0;
 function routeFor(cs) {
   const hit = routes.get(cs);
@@ -175,12 +195,10 @@ function routeFor(cs) {
   if (DEMO || routeBusy >= 2) return hit?.route ?? null;
   routes.set(cs, { at: Date.now(), ttl: 6e4, route: hit?.route ?? null });
   routeBusy++;
-  const place = a => ({ icao: a.icao_code, iata: a.iata_code, city: a.municipality, lat: a.latitude, lon: a.longitude });
-  getJson('https://api.adsbdb.com/v0/callsign/' + encodeURIComponent(cs)).then(j => {
-    const f = j.response.flightroute;
-    routes.set(cs, { at: Date.now(), ttl: 12 * 36e5, route: { airline: f.airline?.name || null, origin: place(f.origin), destination: place(f.destination) } });
-  }).catch(e => { if (e.status === 404) routes.set(cs, { at: Date.now(), ttl: 12 * 36e5, route: null }); })
-    .finally(() => routeBusy--);
+  lookUpRoute(cs).then(route => {
+    // If a source was down, use what there is and ask again soon.
+    if (route.complete || route.legs.length) routes.set(cs, { at: Date.now(), ttl: route.complete ? 12 * 36e5 : 5 * 6e4, route });
+  }).catch(() => {}).finally(() => routeBusy--);
   return hit?.route ?? null;
 }
 let weather = null;
@@ -250,8 +268,9 @@ export function describe(a) {
   const mem = memory.get(a.hex) || {};
   p.phase = phaseOf(p, mem.phase);
   const raw = isAirline(p.callsign) ? routeFor(p.callsign) : null;
-  p.route = checkRoute(raw, p, p.phase);
-  if (!p.route && p.phase !== 'departing' && raw?.destination.icao === AIRPORT.icao && p.closing > 0.5 * gs && p.agl < 25000) { p.phase = 'arriving'; p.route = raw; }
+  p.route = currentLeg(raw?.legs ?? [], p, p.phase);
+  const inbound = raw?.legs.find(leg => leg.destination.icao === AIRPORT.icao);
+  if (!p.route && p.phase !== 'departing' && inbound && p.closing > 0.5 * gs && p.agl < 25000) { p.phase = 'arriving'; p.route = inbound; }
   const num = p.callsign.match(/^[A-Z]{3}(\d+)/)?.[1];
   p.name = raw?.airline && num ? `${shortAirline(raw.airline)} ${num}` : isAirline(p.callsign) ? p.callsign : p.type;
   p.named = isAirline(p.callsign);
@@ -333,10 +352,10 @@ function demoPlanes() {
   const place = (icao, iata, city, lat, lon) => ({ icao, iata, city, lat, lon });
   const E = place(AIRPORT.icao, AIRPORT.iata, AIRPORT.city, AIRPORT.lat, AIRPORT.lon);
   const far = { at: Date.now(), ttl: 1e12 };
-  routes.set('TST101', { ...far, route: { airline: 'Example Airlines', origin: place('KSFO', 'SFO', 'San Francisco', 37.62, -122.38), destination: E } });
-  routes.set('TST202', { ...far, route: { airline: 'Sample Air', origin: E, destination: place('KDEN', 'DEN', 'Denver', 39.86, -104.67) } });
-  routes.set('TST900', { ...far, route: { airline: 'Placeholder Airways', origin: place('KPHX', 'PHX', 'Phoenix', 33.43, -112.01), destination: place('KHLN', 'HLN', 'Helena', 46.61, -111.98) } });
-  routes.set('TST303', { ...far, route: { airline: 'Pretend Cargo', origin: place('KRKS', 'RKS', 'Rock Springs', 41.59, -109.07), destination: E } });
+  routes.set('TST101', { ...far, route: { airline: 'Example Airlines', legs: [{ origin: place('KSFO', 'SFO', 'San Francisco', 37.62, -122.38), destination: E }] } });
+  routes.set('TST202', { ...far, route: { airline: 'Sample Air', legs: [{ origin: E, destination: place('KDEN', 'DEN', 'Denver', 39.86, -104.67) }] } });
+  routes.set('TST900', { ...far, route: { airline: 'Placeholder Airways', legs: [{ origin: place('KPHX', 'PHX', 'Phoenix', 33.43, -112.01), destination: place('KHLN', 'HLN', 'Helena', 46.61, -111.98) }] } });
+  routes.set('TST303', { ...far, route: { airline: 'Pretend Cargo', legs: [{ origin: place('KRKS', 'RKS', 'Rock Springs', 41.59, -109.07), destination: E }] } });
   const A = s % 170, B = s % 240, C = (s + 25) % 230;
   return [
     { hex: 'd1', flight: 'TST101', r: 'N101XX', t: 'E75L', category: 'A3', alt_geom: elevFt + 1430 - 8 * A, baro_rate: -480, ...go(lat - 0.133, lon, 0, 135, A) },
@@ -431,7 +450,7 @@ input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;co
 <div id="sky" aria-label="The sky as seen from the window"></div>
 <main id="map" aria-label="Map from above, turned so the way the window looks is up"><div id="marks" aria-hidden="true"></div><section id="info" aria-live="polite"><p id="when" hidden></p><h1 id="name">Looking for planes</h1><p id="what"></p><p id="how"></p></section></main>
 <footer><details><summary>Adjust the view</summary><form id="set"><label id="split">Map<input name="split" type="range" min="20" max="60" aria-label="Height of the window view, as a percentage of the screen">Window</label><span>Drag toward the one you want bigger.</span><label id="lined"><input name="lined" type="checkbox">Line up the window with the map</label><span>Squeezes the middle and stretches the sides. Works up to 150 degrees wide. Each device keeps its own size and spacing.</span><label>Center, in compass degrees<input name="facing" type="number" min="0" max="359" required></label><label>Width of view, in degrees<input name="width" type="number" min="30" max="180" required></label><button class="act">Save</button><span>West is 270. If planes show up left of where you see them, lower the center.</span></form></details>
-<span id="warn" hidden></span><div id="facts"><span id="count"></span><span>Planes: <a href="https://adsb.fi">adsb.fi</a> or <a href="https://adsb.lol">adsb.lol</a>. Routes: <a href="https://www.adsbdb.com">adsbdb</a></span></div></footer>
+<span id="warn" hidden></span><div id="facts"><span id="count"></span><span>Planes: <a href="https://adsb.fi">adsb.fi</a> or <a href="https://adsb.lol">adsb.lol</a>. Routes: <a href="https://github.com/vradarserver/standing-data">VRS</a>, <a href="https://www.adsbdb.com">adsbdb</a></span></div></footer>
 <script>
 const $=i=>document.getElementById(i),sky=$('sky');let S=null,version='',pin=null,quiet=null,els={},blips={},missed=0;
 const MAXEL=60,yOf=el=>(1-(Math.sqrt(Math.min(MAXEL,Math.max(0,el))+.25)-.5)/(Math.sqrt(MAXEL+.25)-.5)*.8)*(sky.clientHeight-26);

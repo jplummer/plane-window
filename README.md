@@ -37,7 +37,7 @@ Your settings file, the log (`plane-window-log.csv`), and the saved skyline (`pl
 ## Where the data comes from
 
 - Plane positions: [adsb.fi](https://adsb.fi), or [adsb.lol](https://adsb.lol) if that fails. adsb.fi's data is for personal, non-commercial use.
-- Routes: [adsbdb](https://www.adsbdb.com). Planes don't broadcast where they're going, and route tables go stale, so the script hides any route the plane's own movement contradicts.
+- Routes: the [Virtual Radar Server list](https://github.com/vradarserver/standing-data) (VRS), hosted by adsb.lol, then [adsbdb](https://www.adsbdb.com), which also supplies airline names. Planes don't broadcast where they're going, and route tables go stale, so the script hides any route the plane's own movement contradicts.
 - Hills: the public [terrain tiles on AWS](https://registry.opendata.aws/terrain-tiles/), fetched once per location. They show bare ground, without trees or buildings.
 - Cloud base: [aviationweather.gov](https://aviationweather.gov).
 
