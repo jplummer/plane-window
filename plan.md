@@ -69,6 +69,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
+- [x] 2026-12-24: Say "Passing over" only when a high plane's path crosses the 5-mile ring, with the minutes until it does. Otherwise say "Passing by."
 - [x] 2026-12-24: Add an option to space the window view the way the map does.
 - [x] 2026-12-24: Ghost planes that are the right way but behind the hills or too low to see, until they land. They don't count as crossing the window.
 - [x] 2026-12-24: Put the airport marker's point exactly on the airport's direction, with the label beside it.

@@ -1,7 +1,7 @@
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isOverhead, sight, hasLanded, checkRoute, angleDiff } from './plane-window.mjs';
+import { isOverhead, sight, hasLanded, minutesToOver, checkRoute, angleDiff } from './plane-window.mjs';
 
 test('a plane is overhead only when it is both close and low', () => {
   assert.equal(isOverhead({ miles: 0.4, agl: 2500 }), true);
@@ -33,4 +33,13 @@ test('a plane is gone once it has landed, but not on final approach', () => {
   assert.equal(hasLanded('ground', { eugNm: 0, agl: 0, gs: 20 }), true);
   assert.equal(hasLanded(400, { eugNm: 0.3, agl: 30, gs: 15 }), true);
   assert.equal(hasLanded(500, { eugNm: 0.5, agl: 130, gs: 125 }), false);
+});
+
+test('a high plane passes over only if its path crosses the 5-mile ring', () => {
+  const north = { miles: 30, az: 0, gs: 435 };                                  // 30 miles north, about 500 mph
+  assert.equal(minutesToOver({ ...north, track: 180 }), 3);                     // straight at you
+  assert.equal(minutesToOver({ ...north, track: 0 }), null);                    // flying away
+  assert.equal(minutesToOver({ ...north, track: 200 }), null);                  // misses by 10 miles
+  assert.equal(minutesToOver({ ...north, track: 187 }), 3);                     // clips the ring
+  assert.equal(minutesToOver({ ...north, miles: 4, track: 0 }), 0);             // inside it
 });

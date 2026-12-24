@@ -139,6 +139,15 @@ export function checkRoute(r, p, phase) {
 // A first guess. The "overhead" rows in the log are there to correct it.
 export const isOverhead = p => p.miles <= 1.5 && p.agl < 10000;
 
+// Will a high plane pass over you, if it keeps flying straight? Over means inside the map's 5-mile ring.
+// Returns the minutes until it gets there, 0 while it's inside, or null if it misses or has gone by.
+const OVER_MILES = 5;
+export function minutesToOver(p) {
+  if (p.miles <= OVER_MILES) return 0;
+  const off = rad(p.track - p.az - 180), ahead = p.miles * Math.cos(off), aside = p.miles * Math.sin(off);
+  if (ahead <= 0 || Math.abs(aside) > OVER_MILES || p.gs < 1) return null;
+  return Math.max(1, Math.round((ahead - Math.sqrt(OVER_MILES ** 2 - aside ** 2)) / (p.gs * 1.15078) * 60));
+}
 // Is it the way the window looks, and could you see it? One that's too low still gets drawn, as a ghost.
 export function sight(p, width) {
   const inWindow = Math.abs(p.off) <= width / 2, low = p.el <= 0.3;
@@ -255,6 +264,7 @@ export function describe(a) {
   p.hill = p.el < hillsBefore(hills, p.az, p.miles);
   Object.assign(p, sight(p, settings.width));
   p.overhead = isOverhead(p);
+  if (p.phase === 'passing') p.overMin = minutesToOver(p);
   p.across = Math.sin(rad(track - p.az));     // + moves right as you see it
   memory.set(a.hex, { ...mem, phase: p.phase, seen: Date.now() });
   return p;
@@ -325,7 +335,7 @@ function demoPlanes() {
   const far = { at: Date.now(), ttl: 1e12 };
   routes.set('TST101', { ...far, route: { airline: 'Example Airlines', origin: place('KSFO', 'SFO', 'San Francisco', 37.62, -122.38), destination: E } });
   routes.set('TST202', { ...far, route: { airline: 'Sample Air', origin: E, destination: place('KDEN', 'DEN', 'Denver', 39.86, -104.67) } });
-  routes.set('TST900', { ...far, route: { airline: 'Placeholder Airways', origin: place('KLAX', 'LAX', 'Los Angeles', 33.94, -118.41), destination: place('KSEA', 'SEA', 'Seattle', 47.45, -122.31) } });
+  routes.set('TST900', { ...far, route: { airline: 'Placeholder Airways', origin: place('KPHX', 'PHX', 'Phoenix', 33.43, -112.01), destination: place('KHLN', 'HLN', 'Helena', 46.61, -111.98) } });
   routes.set('TST303', { ...far, route: { airline: 'Pretend Cargo', origin: place('KRKS', 'RKS', 'Rock Springs', 41.59, -109.07), destination: E } });
   const A = s % 170, B = s % 240, C = (s + 25) % 230;
   return [
@@ -432,11 +442,11 @@ const xOf=off=>{const w=S.settings.width,rad=Math.PI/180;
 const mi=n=>n<10?Math.round(n):Math.round(n/5)*5,ft=n=>n<5000?Math.round(n/100)*100:Math.round(n/1000)*1000;
 const num=n=>n.toLocaleString('en-US');
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
-function doing(p){const r=p.route;
+function doing(p){const r=p.route,pass=p.overMin==null?'passing by':'passing over'+(p.overMin?' in about '+p.overMin+' min':'');
  if(p.phase==='arriving')return (r?'From '+r.origin.city+', landing':'Landing')+' at '+S.airport+' in about '+p.etaMin+' min';
  if(p.phase==='departing')return 'Just left '+S.airport+(r?' for '+r.destination.city:'');
- if(r)return r.origin.city+' to '+r.destination.city+(p.phase==='passing'?', passing over':'');
- return p.phase==='passing'?'Passing over':p.light?(p.eugNm<4?'Flying around '+S.airport:'Flying locally'):'Flying nearby'}
+ if(r)return r.origin.city+' to '+r.destination.city+(p.phase==='passing'?', '+pass:'');
+ return p.phase==='passing'?pass[0].toUpperCase()+pass.slice(1):p.light?(p.eugNm<4?'Flying around '+S.airport:'Flying locally'):'Flying nearby'}
 // Our airport is the other end for planes landing or leaving, so only planes flying past need both cities.
 function caption(p){const r=p.route;return !r?'':p.phase==='arriving'?'from '+r.origin.city:p.phase==='departing'?'to '+r.destination.city:r.origin.city+' to '+r.destination.city}
 function where(p){const w=S.settings.width/2,q=p.off/w;
