@@ -10,8 +10,8 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 - [ ] Check whether planes just above the horizon toward EUG are visible, or whether trees and roofs hide them. This decides whether landings or departures are the main show.
 - [ ] Compare a plane you can see with its place on the page, and adjust the window center and width if it's off.
-- [ ] Run it for a week. Mark planes "That's right," "Wrong plane," or "Can't see it."
-- [ ] Read the log: how many planes a day, how often the ID was right, and whether anyone looked.
+- [ ] Run it for a week.
+- [ ] Read the log: how many planes a day, how many were easy to spot, and how many flew over. Note whether anyone looked.
 
 ## Maybe / for later
 
@@ -35,6 +35,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Settled
 
+- 2026-12-24: No buttons for marking planes right, wrong, or not seen. A viewer can't know a plane is the wrong one, and "can't see it" isn't worth the space. Adjust the "easy to spot" limits by hand when they seem off.
 - 2026-12-24: The house sits where the wedge's edges reach the window view's bottom corners, so the map leads into the view. The map is turned to match the window, with north wherever it falls.
 - 2026-12-24: Publicity shots come from the demo, which is set in Salt Lake City.
 - 2026-12-23: The home location lives in plane-window-settings.json, outside the repo. The feeds are searched around the airport, so they don't receive it either.
@@ -59,7 +60,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 - `plane-window-settings.json`: the home location, plus the window center and width saved from the page.
 - `plane-window-skyline.json`: the hills around the house, worked out once by `terrain.mjs` from public elevation maps. Bare ground only.
-- `plane-window-log.csv`: a `crossed` row when a plane enters the window, a `spottable` row when it should be easy to see (close enough, below the clouds, not behind a hill), an `overhead` row when one flies over, at its closest, plus the marks.
+- `plane-window-log.csv`: a `crossed` row when a plane enters the window, a `spottable` row when it should be easy to see (close enough, below the clouds, not behind a hill), an `overhead` row when one flies over, at its closest.
 
 ### Prior art
 
@@ -67,6 +68,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
+- [x] 2026-12-24: Remove the three marking buttons and what they logged.
 - [x] 2026-12-24: Add a slider for how the screen is split. On a short map everything flattens, so the wedge still reaches the corners.
 - [x] 2026-12-24: Deselect a plane by tapping it again. The page stays quiet until it would pick a different plane.
 - [x] 2026-12-24: Shade the map outside the wedge instead of inside, drop the wedge's heavy edges, and move statistics and sources to the right.

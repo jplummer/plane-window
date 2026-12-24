@@ -13,8 +13,8 @@
 //
 //   plane-window-settings.json   your location, plus the window direction and width set on the page
 //   plane-window-skyline*.json   the hills around you, worked out on the first run by terrain.mjs
-//   plane-window-log.csv         a row when a plane enters the window, another when it should be easy to see, one for each
-//                                plane that flies over, plus your marks
+//   plane-window-log.csv         a row when a plane enters the window, another when it should be easy to see, and one for each
+//                                plane that flies over
 
 import http from 'node:http';
 import os from 'node:os';
@@ -187,7 +187,7 @@ async function weatherLoop() { setTimeout(weatherLoop, await pollWeather() ? 10 
 let settings = { facing: base.facing ?? 270, width: base.width ?? 120 };
 const COLS = ['time', 'event', 'flight', 'registration', 'type', 'doing', 'from', 'to', 'compass_deg', 'height_deg', 'miles', 'cloud_ceiling_ft'];
 const localStamp = (d = new Date()) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 19).replace('T', ' ');
-const newTally = day => ({ day, crossed: 0, spottable: 0, overhead: 0, right: 0, wrong: 0, unseen: 0 });
+const newTally = day => ({ day, crossed: 0, spottable: 0, overhead: 0 });
 let tally = newTally(localStamp().slice(0, 10));
 const bump = ev => {
   const d = localStamp().slice(0, 10);
@@ -346,11 +346,6 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST') {
       if (!/^application\/json/.test(req.headers['content-type'] || '')) return json(415, {});
       const b = JSON.parse(await readBody(req));
-      if (req.url === '/api/mark' && ['right', 'wrong', 'unseen'].includes(b.mark)) {
-        const p = state.planes.find(p => p.hex === b.hex) ?? passes.get(b.hex)?.p;
-        if (!p) return json(404, {});
-        log(b.mark, p); return json(200, snapshot());
-      }
       if (req.url === '/api/settings' && Number.isFinite(b.facing) && Number.isFinite(b.width)) {
         settings = { facing: ((Math.round(b.facing) % 360) + 360) % 360, width: Math.min(180, Math.max(30, Math.round(b.width))) };
         if (!DEMO) fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ ...saved, ...settings }, null, 2) + '\n');
@@ -395,13 +390,12 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .blip b i{display:block;font-style:normal;font-weight:400;font-size:12px}
 .blip.dim{color:var(--mid)}.blip.dim svg{fill:none;stroke:currentColor;stroke-width:2.5}
 .blip.on{z-index:1}.blip.on b{font-weight:700}.blip.on::after{content:"";position:absolute;inset:2px;border:2px solid var(--ink);border-radius:50%}
-#info{position:absolute;left:24px;bottom:10px;max-width:60%;z-index:2;pointer-events:none}#info button{pointer-events:auto}
+#info{position:absolute;left:24px;bottom:10px;max-width:60%;z-index:2;pointer-events:none}
 h1{font-size:clamp(30px,4.4vw,56px);line-height:1.04;margin:0;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
 #when{margin:0;font-weight:600}
 #what{font-size:clamp(18px,2.1vw,25px);line-height:1.25;margin:4px 0 2px}#how{color:var(--mid);margin:0}
-#btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 button.act{font:inherit;font-size:16px;color:var(--ink);background:none;border:1.5px solid var(--ink);border-radius:4px;min-height:44px;padding:6px 16px;cursor:pointer}
-button.act:active,button.act.done{background:var(--ink);color:var(--paper)}
+button.act:active{background:var(--ink);color:var(--paper)}
 button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 footer{position:relative;padding:4px 24px 14px;font-size:14px;color:var(--mid);display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
 footer a{color:inherit}#facts{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:flex-end;text-align:right}summary{cursor:pointer;padding:6px 0}
@@ -414,12 +408,11 @@ input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;co
 @media(prefers-reduced-motion:reduce){.plane,.blip{transition:none}}
 </style></head><body>
 <div id="sky" aria-label="The sky as seen from the window"></div>
-<main id="map" aria-label="Map from above, turned so the way the window looks is up"><div id="marks" aria-hidden="true"></div><section id="info" aria-live="polite"><p id="when" hidden></p><h1 id="name">Looking for planes</h1><p id="what"></p><p id="how"></p>
-<div id="btns" hidden><button class="act" data-m="right">That's right</button><button class="act" data-m="wrong">Wrong plane</button><button class="act" data-m="unseen">Can't see it</button></div></section></main>
+<main id="map" aria-label="Map from above, turned so the way the window looks is up"><div id="marks" aria-hidden="true"></div><section id="info" aria-live="polite"><p id="when" hidden></p><h1 id="name">Looking for planes</h1><p id="what"></p><p id="how"></p></section></main>
 <footer><details><summary>Adjust the view</summary><form id="set"><label id="split">Map<input name="split" type="range" min="20" max="60" aria-label="Height of the window view, as a percentage of the screen">Window</label><span>Drag toward the one you want bigger. Each device keeps its own.</span><label>Center, in compass degrees<input name="facing" type="number" min="0" max="359" required></label><label>Width of view, in degrees<input name="width" type="number" min="30" max="180" required></label><button class="act">Save</button><span>West is 270. If planes show up left of where you see them, lower the center.</span></form></details>
 <span id="warn" hidden></span><div id="facts"><span id="count"></span><span>Planes: <a href="https://adsb.fi">adsb.fi</a> or <a href="https://adsb.lol">adsb.lol</a>. Routes: <a href="https://www.adsbdb.com">adsbdb</a></span></div></footer>
 <script>
-const $=i=>document.getElementById(i),sky=$('sky');let S=null,version='',pin=null,quiet=null,marked={},els={},blips={},missed=0;
+const $=i=>document.getElementById(i),sky=$('sky');let S=null,version='',pin=null,quiet=null,els={},blips={},missed=0;
 const MAXEL=60,yOf=el=>(1-(Math.sqrt(Math.min(MAXEL,Math.max(0,el))+.25)-.5)/(Math.sqrt(MAXEL+.25)-.5)*.8)*(sky.clientHeight-26);
 const xOf=off=>(off/S.settings.width+.5)*sky.clientWidth;
 const mi=n=>n<10?Math.round(n):Math.round(n/5)*5,ft=n=>n<5000?Math.round(n/100)*100:Math.round(n/1000)*1000;
@@ -525,23 +518,21 @@ function draw(){
  const marks=$('marks');marks.textContent='';
  for(const [d,n] of [[0,'N'],[45,'NE'],[90,'E'],[135,'SE'],[180,'S'],[225,'SW'],[270,'W'],[315,'NW']]){const o=((d-S.settings.facing+540)%360)-180;if(Math.abs(o)<S.settings.width/2-2){const s=el('span',n);s.style.left=xOf(o)+'px';marks.append(s)}}
  if(Math.abs(S.airportOff)<S.settings.width/2){const s=el('span','\u25b2 '+S.airport,'eug');s.style.left=xOf(S.airportOff)+'px';marks.append(s)}
- $('btns').hidden=!f||!(f.inWindow||f.overhead||f.flewOver);const over=f&&(f.flewOver?(f.flewOver.el>40?'Flew over ':'Flew past ')+ago(f.flewOver.at):f.overhead?(f.el>40?'Right overhead':'Close by'):'');$('when').hidden=!over;$('when').textContent=over||'';
+ const over=f&&(f.flewOver?(f.flewOver.el>40?'Flew over ':'Flew past ')+ago(f.flewOver.at):f.overhead?(f.el>40?'Right overhead':'Close by'):'');$('when').hidden=!over;$('when').textContent=over||'';
  if(f){const at=f.flewOver||f;$('name').textContent=f.name;$('what').textContent=f.gone?doing(f).replace(/ in about .*/,''):doing(f);
-  $('how').textContent=[f.name===f.type?f.reg:f.type,num(ft(at.agl))+' ft up'+(f.flewOver?' as it passed':''),f.flewOver||f.overhead?'':mi(f.miles)<1?'under a mile away':mi(f.miles)+(mi(f.miles)===1?' mile':' miles')+' away'].filter(Boolean).join(', ')+'. '+(f.flewOver||f.overhead?'':!f.inWindow?'Out of the window\u2019s view, '+side(f)+'.':f.visible?where(f)+'.':f.hill?'Behind the hills.':f.cloud?'Above the clouds, so you probably can\u2019t see it.':'Probably too far to see.');
-  document.querySelectorAll('[data-m]').forEach(b=>{b.onclick=()=>mark(f.hex,b.dataset.m);b.classList.toggle('done',marked[f.hex]===b.dataset.m)})}
+  $('how').textContent=[f.name===f.type?f.reg:f.type,num(ft(at.agl))+' ft up'+(f.flewOver?' as it passed':''),f.flewOver||f.overhead?'':mi(f.miles)<1?'under a mile away':mi(f.miles)+(mi(f.miles)===1?' mile':' miles')+' away'].filter(Boolean).join(', ')+'. '+(f.flewOver||f.overhead?'':!f.inWindow?'Out of the window\u2019s view, '+side(f)+'.':f.visible?where(f)+'.':f.hill?'Behind the hills.':f.cloud?'Above the clouds, so you probably can\u2019t see it.':'Probably too far to see.');}
  else if(quiet){$('name').textContent='';$('what').textContent='';$('how').textContent='Tap a plane to read about it.'}
  else{const next=S.planes.filter(p=>p.phase==='arriving'&&!p.light).sort((a,b)=>a.etaMin-b.etaMin)[0];
   $('name').textContent=S.updated?'Nothing in view':'Looking for planes';
   $('what').textContent=next?'Next: '+next.name+(next.route?' from '+next.route.origin.city:'')+', landing in about '+next.etaMin+' min':'';
   const l=S.lastSeen;$('how').textContent=l?'Last: '+l.name+(l.route?', '+l.route.origin.city+' to '+l.route.destination.city:'')+', '+ago(l.at):''}
  drawMap(f);
- const t=S.tally;$('count').textContent='Today: '+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window, '+t.spottable+' easy to spot, '+t.overhead+' flew over. '+(t.right+t.wrong+t.unseen?t.right+' right, '+t.wrong+' wrong, '+t.unseen+' not seen.':'');
+ const t=S.tally;$('count').textContent='Today: '+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window, '+t.spottable+' easy to spot, '+t.overhead+' flew over.';
  const stale=S.updated&&S.now-S.updated>45000,w=$('warn');w.hidden=!(S.demo||stale||(S.error&&!S.updated));
  w.textContent=S.demo?'Demo: these planes are made up':stale?'No fresh data for '+Math.round((S.now-S.updated)/1000)+' seconds':'Can\u2019t reach the plane feeds. Trying again.';
  const fm=$('set');if(!fm.contains(document.activeElement)){fm.facing.value=S.settings.facing;fm.width.value=S.settings.width}}
 const ago=t=>{const m=Math.round((S.now-t)/6e4);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' hr ago'};
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});
-async function mark(hex,m){if(marked[hex]===m)return;const r=await post('/api/mark',{hex,mark:m});if(r.ok){marked[hex]=m;S=await r.json();draw()}}
 $('set').onsubmit=async e=>{e.preventDefault();const f=e.target;const r=await post('/api/settings',{facing:+f.facing.value,width:+f.width.value});if(r.ok){document.activeElement.blur();S=await r.json();draw()}};
 async function tick(){try{const r=await fetch('/api/state');S=await r.json();missed=0;if(!version)version=S.version;else if(version!==S.version)return location.reload();draw()}catch{if(++missed>2){$('warn').hidden=false;$('warn').textContent='Lost the connection to the server'}}setTimeout(tick,S&&S.demo?2000:5000)}
 // Move the planes with the view while it's being resized, without the usual glide.
