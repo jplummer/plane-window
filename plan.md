@@ -27,6 +27,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Open questions
 
+- Does the map's scale work on real traffic? It gives near distances more room than far ones, so a plane's path can look slightly bent.
 - How often do the public feeds lose planes low on approach?
 - How far away can we spot small planes? The script guesses 6 miles.
 - What counts as overhead? The script guesses within 1.5 miles and below 10,000 ft. The `overhead` rows in the log will help correct it.
@@ -34,6 +35,8 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Settled
 
+- 2026-12-24: The house sits where the wedge's edges reach the window view's bottom corners, so the map leads into the view. The map is turned to match the window, with north wherever it falls.
+- 2026-12-24: Publicity shots come from the demo, which is set in Salt Lake City.
 - 2026-12-23: The home location lives in plane-window-settings.json, outside the repo. The feeds are searched around the airport, so they don't receive it either.
 - 2026-12-23: MIT license, public repo.
 - 2026-12-23: The project lives in ~/Projects/plane-window.
@@ -64,6 +67,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
+- [x] 2026-12-24: Add a map under the window view, in place of the Nearby list. Labels may overlap, as on an air traffic display.
 - [x] 2026-12-24: Name planes that fly over the house, from any direction, and keep the name up for three minutes after.
 - [x] 2026-12-24: Retry failed hill maps and weather reports within a minute, and run without hills until the maps arrive.
 - [x] 2026-12-24: Make the airport a setting, and run the demo from the Utah State Capitol, looking toward SLC.

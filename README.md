@@ -2,6 +2,8 @@
 
 Names the planes you can see out of one particular window. It draws the sky from where you sit, puts each plane where you should see it, and tells you what it is, where it's from or going, and where to look. When a plane flies right over, it names that one, and keeps the name up for a few minutes.
 
+Below the sky is a map from above, turned so the way you look is up. The shaded wedge is what the window sees, and it opens into the picture above it. Planes outside the wedge are the ones you can hear or miss. An outlined plane is in the right direction, but too far away, behind a hill, or above the clouds. Tap any plane to read about it.
+
 It's built for Eugene, Oregon, and its airport, EUG, but you can point it at another airport.
 
 ## Try it
@@ -30,7 +32,7 @@ Run `npm run dev`. When you save a change to the code, the server restarts and a
 
 ## Keep your location private
 
-Your settings file, the log (`plane-window-log.csv`), and the saved skyline (`plane-window-skyline.json`) all reveal where you live. Git ignores them. A screenshot of the page can give it away too, since it shows your hills and how far off each plane is. Take screenshots to share from the demo.
+Your settings file, the log (`plane-window-log.csv`), and the saved skyline (`plane-window-skyline.json`) all reveal where you live. Git ignores them. A screenshot of the page can give it away too, since it shows your hills, how far off each plane is, and where the airport lies from your house. Take screenshots to share from the demo.
 
 ## Where the data comes from
 
