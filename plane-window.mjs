@@ -499,9 +499,10 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .plane.new,.still .plane,.still .blip{transition:none}.plane svg{width:44px;height:44px;display:block;fill:currentColor}
 .plane b{position:absolute;bottom:38px;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
 .plane b i{display:block;font-style:normal;font-weight:400;font-size:13px}
-.plane.dim{color:var(--mid);opacity:.6}.plane.dim svg{fill:none;stroke:currentColor;stroke-width:1.5}
+/* Hidden planes are what this page can show that your eyes can't, so they're outlined, never faded. */
+.plane.dim svg{fill:none;stroke:currentColor;stroke-width:2}
 .plane.on b{font-weight:700;font-size:17px;bottom:48px}.plane.on::after{content:"";position:absolute;inset:0;border:2px solid var(--ink);border-radius:50%}
-.plane.on.dim{opacity:1}.plane.edgeL b{left:24px;transform:none;text-align:left}.plane.edgeR b{left:auto;right:24px;transform:none;text-align:right}
+.plane.edgeL b{left:24px;transform:none;text-align:left}.plane.edgeR b{left:auto;right:24px;transform:none;text-align:right}
 /* The wedge matches the window view above it; everything the window can't see is grey. */
 #map{--mid:#434b48;background:var(--ground);position:relative;flex:1 0 auto;min-height:310px;overflow:hidden}
 #ground{position:absolute;inset:0;width:100%;height:100%;font-size:13px;fill:var(--mid)}
@@ -513,7 +514,7 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .blip.new{transition:none}.blip svg{position:absolute;inset:9px;width:26px;height:26px;fill:currentColor}
 .blip b{position:absolute;left:38px;top:4px;text-align:left;white-space:nowrap;font-weight:500;font-size:13px;line-height:1.2}.blip.flip b{left:auto;right:38px;text-align:right}
 .blip b i{display:block;font-style:normal;font-weight:400;font-size:12px}
-.blip.dim{color:var(--mid)}.blip.dim svg{fill:none;stroke:currentColor;stroke-width:2.5}
+.blip.dim svg{fill:none;stroke:currentColor;stroke-width:2.5}
 .blip.on{z-index:1}.blip.on b{font-weight:700}.blip.on::after{content:"";position:absolute;inset:2px;border:2px solid var(--ink);border-radius:50%}
 #info{position:absolute;left:24px;top:36px;max-width:60%;z-index:2;pointer-events:none}
 h1{font-size:clamp(30px,4.4vw,56px);line-height:1.04;margin:0;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
@@ -652,7 +653,7 @@ function draw(){
   taken.push(x);const s=el('span',a.iata,'field');s.style.left=x+'px';marks.append(s)}
  const over=f&&(f.flewOver?(f.flewOver.el>40?'Flew over ':'Flew past ')+ago(f.flewOver.at):f.overhead?(f.el>40?'Right overhead':'Close by'):'');$('when').hidden=!over;$('when').textContent=over||'';
  if(f){const at=f.flewOver||f;$('name').textContent=f.name;$('what').textContent=f.gone?doing(f).replace(/ in about .*/,''):doing(f);
-  $('how').textContent=[f.name===f.type?f.reg:f.type,num(ft(at.agl))+' ft up'+(f.flewOver?' as it passed':''),f.flewOver||f.overhead?'':mi(f.miles)<1?'under a mile away':mi(f.miles)+(mi(f.miles)===1?' mile':' miles')+' away'].filter(Boolean).join(', ')+'. '+(f.flewOver||f.overhead||f.visible||!f.inWindow?'':f.hill?'Behind the hills.':f.low?'Too low to see from here.':f.cloud?'Above the clouds, so you probably can\u2019t see it.':'Probably too far to see.');}
+  $('how').textContent=[f.name===f.type?f.reg:f.type,num(ft(at.agl))+' ft up'+(f.flewOver?' as it passed':''),f.flewOver||f.overhead?'':mi(f.miles)<1?'under a mile away':mi(f.miles)+(mi(f.miles)===1?' mile':' miles')+' away'].filter(Boolean).join(', ')+'. '+(f.flewOver||f.overhead||f.visible||!f.inWindow?'':f.hill?'Behind the hills.':f.low?'Too low to see from here.':f.cloud?'Above the clouds.':'Probably too far to see.');}
  else if(quiet){$('name').textContent='';$('what').textContent='';$('how').textContent='Tap a plane to read about it.'}
  else{const next=S.planes.filter(p=>p.phase==='arriving'&&!p.light).sort((a,b)=>a.etaMin-b.etaMin)[0]
    ||S.planes.filter(p=>p.overMin).sort((a,b)=>a.overMin-b.overMin)[0];

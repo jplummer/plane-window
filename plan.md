@@ -28,7 +28,7 @@ What makes that hard:
 - The frame's heading isn't the window's. What matters is the way the window looks.
 - Compasses can be off indoors, so the person needs a way to check and correct the heading.
 - Trees and buildings shape what a person sees more than hills do, and we have no data on them. So "turn the wedge until it matches your view" is a hard thing to ask. Tapping the wall the window is on may be easier.
-- A photo of the view could show the trees and roofs. It might carry its own location and heading too, but Safari has been reported to strip location from uploads. Test it on a device.
+- A photo of the view could show the trees and roofs. It can supply the location and heading too. Tested 2026-12-24 on Jon's iPhone, on a plain HTTP page: a photo picked from the library kept both, with the direction from true north. A photo taken through the page kept neither. So ask for a photo taken with the Camera app, and have an address as the fallback, since location can be switched off in the photo picker.
 - Looking up a location from nearby Wi-Fi networks is possible, but free coverage is patchy, and it sends the network list to someone else.
 - E-ink is slow and has few greys. Planes can't glide, and there may be nothing to tap.
 - The home location stays private. The plane feeds never receive it, and setup shouldn't change that.
@@ -65,6 +65,8 @@ What makes that hard:
 
 ## Settled
 
+- 2026-12-24: Reveal planes that eyes can't see: behind trees or hills, above the clouds, below the horizon. The page's advantage is that it knows they're there. Draw them as clearly as the rest, in outline, and say what hides them.
+- 2026-12-24: At setup, tell people what to expect when it matters, such as mostly high planes passing over. Where that's so, start with mostly map.
 - 2026-12-24: When two airports are equally likely and there's no route to settle it, name neither.
 - 2026-12-24: Your own airport goes by its code ("Landing at EUG"). Others go by city ("Landing at Burbank"), unless two share one.
 - 2026-12-24: Route sources and the landing and departure guesses have to work at most domestic airports, not only EUG. Check changes against LAX, SEA, EUG, XNA, and STS.
@@ -113,6 +115,8 @@ Checked 2026-12-24 with ADS-B Exchange's free hourly snapshots for 2026-07-01 an
 
 ## Done
 
+- [x] 2026-12-24: Draw hidden planes in full ink instead of faint grey.
+- [x] 2026-12-24: Test whether a photo can supply location and heading on a plain page.
 - [x] 2026-12-24: Work everything out from a location and a heading: airports, ground height, altitude correction, weather station, and search area. Checked on live traffic at LAX, SEA, XNA, and STS. EUG had only planes passing over.
 - [x] 2026-12-24: Write down where the project is headed.
 - [x] 2026-12-24: Stop calling a plane ours when it's using a neighboring airport. Checked on live traffic at LAX.
