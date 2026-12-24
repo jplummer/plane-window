@@ -12,7 +12,7 @@
 //
 //   plane-window-settings.json   your location, plus the window direction and width set on the page
 //   plane-window-skyline*.json   the hills around you, worked out on the first run by terrain.mjs
-//   plane-window-log.csv         one row per plane that crosses the window, plus your marks
+//   plane-window-log.csv         a row when a plane enters the window, another when it should be easy to see, plus your marks
 
 import http from 'node:http';
 import os from 'node:os';
@@ -161,10 +161,10 @@ async function pollWeather() {
 let settings = { facing: base.facing ?? 270, width: base.width ?? 120 };
 const COLS = ['time', 'event', 'flight', 'registration', 'type', 'doing', 'from', 'to', 'compass_deg', 'height_deg', 'miles', 'cloud_ceiling_ft'];
 const localStamp = (d = new Date()) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 19).replace('T', ' ');
-let tally = { day: localStamp().slice(0, 10), crossed: 0, right: 0, wrong: 0, unseen: 0 };
+let tally = { day: localStamp().slice(0, 10), crossed: 0, spottable: 0, right: 0, wrong: 0, unseen: 0 };
 const bump = ev => {
   const d = localStamp().slice(0, 10);
-  if (d !== tally.day) tally = { day: d, crossed: 0, right: 0, wrong: 0, unseen: 0 };
+  if (d !== tally.day) tally = { day: d, crossed: 0, spottable: 0, right: 0, wrong: 0, unseen: 0 };
   if (ev in tally) tally[ev]++;
 };
 try { for (const l of fs.readFileSync(LOG_FILE, 'utf8').split('\n')) if (l.startsWith(tally.day)) bump(l.split(',')[1]); } catch {}
@@ -218,11 +218,12 @@ function ingest(list, feed) {
   const planes = list.map(describe).filter(Boolean).sort((a, b) => a.miles - b.miles);
   for (const p of planes) {
     const m = memory.get(p.hex);
-    if (p.visible) {
-      if (!m.crossedAt || Date.now() - m.lastVisible > 10 * 6e4) { m.crossedAt = Date.now(); m.logged = false; }
-      m.lastVisible = Date.now();
+    if (p.inWindow) {
+      if (!m.crossedAt || Date.now() - m.lastInWindow > 10 * 6e4) { m.crossedAt = Date.now(); m.logged = m.spotted = false; }
+      m.lastInWindow = Date.now();
       // Give the route lookup a moment before writing the row.
       if (!m.logged && Date.now() - m.crossedAt > 8000) { log('crossed', p); m.logged = true; }
+      if (m.logged && !m.spotted && p.visible) { log('spottable', p); m.spotted = true; }
       lastSeen = { name: p.name, phase: p.phase, route: p.route, type: p.type, at: Date.now() };
     }
   }
@@ -316,7 +317,7 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .plane b i{display:block;font-style:normal;font-weight:400;font-size:13px}
 .plane.dim{color:var(--mid);opacity:.6}.plane.dim svg{fill:none;stroke:currentColor;stroke-width:1.5}
 .plane.on b{font-weight:700;font-size:17px;bottom:48px}.plane.on::after{content:"";position:absolute;inset:0;border:2px solid var(--ink);border-radius:50%}
-.plane.edgeL b{left:0;transform:none}.plane.edgeR b{left:auto;right:0;transform:none}
+.plane.on.dim{opacity:1}.plane.edgeL b{left:0;transform:none}.plane.edgeR b{left:auto;right:0;transform:none}
 main{padding:14px 24px 10px;display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,27%);gap:8px 36px}
 h1{font-size:clamp(34px,6.4vw,72px);line-height:1.04;margin:0;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
 #what{font-size:clamp(20px,2.7vw,30px);line-height:1.25;margin:6px 0 4px}#how{color:var(--mid);margin:0}
@@ -357,7 +358,9 @@ function where(p){const w=S.settings.width/2,q=p.off/w;
  const side=q<-.6?'far left':q<-.2?'left of center':q>.6?'far right':q>.2?'right of center':'straight out';
  const up=p.el<3?'just above the horizon':p.el<12?'low':p.el<35?'partway up':'high up';return 'Look '+side+', '+up}
 function pick(){const v=S.planes.filter(p=>p.visible);const pinned=S.planes.find(p=>p.hex===pin&&p.inWindow);if(pinned)return pinned;pin=null;
- const rank=p=>p.miles+(p.phase==='arriving'||p.phase==='departing'?0:8)+(p.light?4:0);return v.sort((a,b)=>rank(a)-rank(b))[0]}
+ const rank=p=>p.miles+(p.phase==='arriving'||p.phase==='departing'?0:8)+(p.light?4:0);
+ // Nothing easy to spot? Then name whatever is drawn in the window, and say why it's hard to see.
+ return (v.length?v:S.planes.filter(p=>p.inWindow)).sort((a,b)=>rank(a)-rank(b))[0]}
 let hills=null,hillsAsked=0;
 async function getHills(){if(hills||!S.hasHills||hillsAsked)return;hillsAsked=1;try{hills=await(await fetch('/api/hills')).json();draw()}finally{hillsAsked=0}}
 // Far ridges first, then nearer ones painted over them.
@@ -407,7 +410,7 @@ function draw(){
   const l=S.lastSeen;$('how').textContent=l?'Last: '+l.name+(l.route?', '+l.route.origin.city+' to '+l.route.destination.city:'')+', '+ago(l.at):''}
  const o=S.planes.filter(p=>p!==f).sort((a,b)=>b.visible-a.visible||a.miles-b.miles).slice(0,3),ul=$('others');ul.textContent='';$('oh').hidden=!o.length;
  for(const p of o){const li=el('li',p.name);li.append(el('span',doing(p)+(p.visible?'':p.inWindow?(p.hill?'. Behind the hills':p.cloud?'. Above the clouds':'. Too far to see'):'. Out of view')));ul.append(li)}
- const t=S.tally;$('count').textContent='Today: '+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window. '+(t.right+t.wrong+t.unseen?t.right+' right, '+t.wrong+' wrong, '+t.unseen+' not seen.':'');
+ const t=S.tally;$('count').textContent='Today: '+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window, '+t.spottable+' easy to spot. '+(t.right+t.wrong+t.unseen?t.right+' right, '+t.wrong+' wrong, '+t.unseen+' not seen.':'');
  const stale=S.updated&&S.now-S.updated>45000,w=$('warn');w.hidden=!(S.demo||stale||(S.error&&!S.updated));
  w.textContent=S.demo?'Demo: these planes are made up':stale?'No fresh data for '+Math.round((S.now-S.updated)/1000)+' seconds':'Can\u2019t reach the plane feeds. Trying again.';
  const fm=$('set');if(!fm.contains(document.activeElement)){fm.facing.value=S.settings.facing;fm.width.value=S.settings.width}}
