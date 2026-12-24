@@ -365,8 +365,8 @@ const server = http.createServer(async (req, res) => {
 const PAGE = String.raw`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><title>Plane window</title><style>
-:root{--paper:#dfe2e0;--ink:#151918;--mid:#535b58;--line:#a9b0ad}
-.night{--paper:#101413;--ink:#d5dad7;--mid:#909995;--line:#3c4441}
+:root{--paper:#dfe2e0;--ground:#c3c9c6;--ink:#151918;--mid:#535b58;--line:#a9b0ad}
+.night{--paper:#101413;--ground:#222927;--ink:#d5dad7;--mid:#909995;--line:#3c4441}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;min-height:100dvh}
 #sky{position:relative;flex:none;height:38vh;height:38dvh;min-height:230px;overflow:hidden;border-bottom:3px solid var(--ink)}
@@ -383,9 +383,11 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .plane.dim{color:var(--mid);opacity:.6}.plane.dim svg{fill:none;stroke:currentColor;stroke-width:1.5}
 .plane.on b{font-weight:700;font-size:17px;bottom:48px}.plane.on::after{content:"";position:absolute;inset:0;border:2px solid var(--ink);border-radius:50%}
 .plane.on.dim{opacity:1}.plane.edgeL b{left:24px;transform:none;text-align:left}.plane.edgeR b{left:auto;right:24px;transform:none;text-align:right}
-#map{position:relative;flex:1 0 auto;min-height:440px;overflow:hidden}
+/* The wedge matches the window view above it; everything the window can't see is grey. */
+#map{--mid:#434b48;background:var(--ground);position:relative;flex:1 0 auto;min-height:440px;overflow:hidden}
 #ground{position:absolute;inset:0;width:100%;height:100%;font-size:13px;fill:var(--mid)}
-#ground .view{fill:var(--ink);opacity:.06}#ground .edge{stroke:var(--ink);stroke-width:1.75}#ground .ring{fill:none;stroke:var(--line);stroke-dasharray:2 4}
+.night #map{--mid:#a0a9a5}
+#ground .view{fill:var(--paper)}#ground .ring{fill:none;stroke:var(--mid);stroke-opacity:.45;stroke-dasharray:2 4}
 #ground .runway{stroke:var(--ink);stroke-width:2.5}#ground .you{fill:var(--ink);font-weight:600;font-size:14px}
 .blip{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform 5s linear;cursor:pointer}
 .blip.new{transition:none}.blip svg{position:absolute;inset:9px;width:26px;height:26px;fill:currentColor}
@@ -401,9 +403,10 @@ h1{font-size:clamp(30px,4.4vw,56px);line-height:1.04;margin:0;font-weight:600;le
 button.act{font:inherit;font-size:16px;color:var(--ink);background:none;border:1.5px solid var(--ink);border-radius:4px;min-height:44px;padding:6px 16px;cursor:pointer}
 button.act:active,button.act.done{background:var(--ink);color:var(--paper)}
 button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-footer{padding:4px 24px 14px;font-size:14px;color:var(--mid);display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
-footer a{color:inherit}details[open]{flex-basis:100%;order:9}summary{cursor:pointer;padding:6px 0}
-details form{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:6px 0;font-size:16px;color:var(--ink)}
+footer{position:relative;padding:4px 24px 14px;font-size:14px;color:var(--mid);display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
+footer a{color:inherit}#facts{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:flex-end;text-align:right}summary{cursor:pointer;padding:6px 0}
+/* Opens over the map, so the view being adjusted keeps its size. */
+details form{position:absolute;z-index:3;left:12px;bottom:100%;max-width:min(560px,calc(100vw - 24px));background:var(--paper);border:1.5px solid var(--ink);border-radius:4px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px 16px;font-size:16px;color:var(--ink)}
 input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;color:inherit;border:1.5px solid var(--ink);border-radius:4px;margin-left:6px}
 #warn{color:var(--ink);font-weight:600}[hidden]{display:none!important}
 @media(max-width:700px){#map{min-height:540px}#info{left:16px;right:16px;max-width:none}footer{padding:4px 16px 14px}#sky{height:36vh}}
@@ -412,8 +415,8 @@ input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;co
 <div id="sky" aria-label="The sky as seen from the window"></div>
 <main id="map" aria-label="Map from above, turned so the way the window looks is up"><div id="marks" aria-hidden="true"></div><section id="info" aria-live="polite"><p id="when" hidden></p><h1 id="name">Looking for planes</h1><p id="what"></p><p id="how"></p>
 <div id="btns" hidden><button class="act" data-m="right">That's right</button><button class="act" data-m="wrong">Wrong plane</button><button class="act" data-m="unseen">Can't see it</button></div></section></main>
-<footer><span id="warn" hidden></span><span id="count"></span><span>Planes: <a href="https://adsb.fi">adsb.fi</a> or <a href="https://adsb.lol">adsb.lol</a>. Routes: <a href="https://www.adsbdb.com">adsbdb</a></span>
-<details><summary>Adjust the window</summary><form id="set"><label>Center, in compass degrees<input name="facing" type="number" min="0" max="359" required></label><label>Width of view, in degrees<input name="width" type="number" min="30" max="180" required></label><button class="act">Save</button><span>West is 270. If planes show up left of where you see them, lower the center.</span></form></details></footer>
+<footer><details><summary>Adjust the view</summary><form id="set"><label>Center, in compass degrees<input name="facing" type="number" min="0" max="359" required></label><label>Width of view, in degrees<input name="width" type="number" min="30" max="180" required></label><button class="act">Save</button><span>West is 270. If planes show up left of where you see them, lower the center.</span></form></details>
+<span id="warn" hidden></span><div id="facts"><span id="count"></span><span>Planes: <a href="https://adsb.fi">adsb.fi</a> or <a href="https://adsb.lol">adsb.lol</a>. Routes: <a href="https://www.adsbdb.com">adsbdb</a></span></div></footer>
 <script>
 const $=i=>document.getElementById(i),sky=$('sky');let S=null,version='',pin=null,marked={},els={},blips={},missed=0;
 const MAXEL=60,yOf=el=>(1-(Math.sqrt(Math.min(MAXEL,Math.max(0,el))+.25)-.5)/(Math.sqrt(MAXEL+.25)-.5)*.8)*(sky.clientHeight-26);
@@ -474,7 +477,6 @@ function drawMap(f){
  const far=w+h,[lx,ly]=[cx-far*Math.sin(half),cy-far*Math.cos(half)],[ax,ay]=at(S.airportOff,S.airportMiles);
  let g='<path class="view" d="M'+cx+' '+cy+'L'+lx+' '+ly+'L'+lx+' '+-far+'L'+(w-lx)+' '+-far+'L'+(w-lx)+' '+ly+'Z"/>';
  for(const mi of [2,5,10,20,40])g+='<circle class="ring" cx="'+cx+'" cy="'+cy+'" r="'+out(mi)+'"/><text x="'+(cx+out(mi)+4)+'" y="'+(cy+14)+'">'+mi+' mi</text>';
- g+='<path class="edge" d="M'+cx+' '+cy+'L'+lx+' '+ly+'M'+cx+' '+cy+'L'+(w-lx)+' '+ly+'"/>';
  const tilt=90-S.settings.width/2;
  g+='<text text-anchor="middle" transform="translate('+(cx-cy*.5*Math.tan(half))+' '+cy*.5+') rotate('+tilt+') translate(0 -8)">What the window sees</text>';
  g+='<g transform="translate('+ax+' '+ay+') rotate('+-S.settings.facing+')"><path class="runway" d="M-3-9V7M3-7V9"/></g><text class="you" x="'+(ax+12)+'" y="'+(ay+5)+'"></text>';
