@@ -19,6 +19,11 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 - Use the Poem/1 clock as a first e-paper screen (see ~/Projects/poem-too). It asks its server for text once a minute, two lines at a time, so it could name the plane but not draw the sky.
 - Have pointer-bot point at the plane while the screen names it (see ~/Projects/pointer-bot).
 - Add a USB ADS-B receiver and antenna in the window, if the public feeds lose planes near the ground.
+- Get location and direction from the iPad itself (idea from 2026-12-23). A "Use this iPad" button could fill in the settings, or the view could follow the iPad as you turn it.
+  - Safari allows both, but only over HTTPS, and it asks permission for each. The compass request has to come from a tap. The page is plain HTTP on the local network today, so it needs a trusted certificate first.
+  - Safari's compass reading is `webkitCompassHeading`, which is nonstandard. Check whether it's relative to magnetic or true north. The gap is about 15° around Eugene. ~/Projects/pointer-ar has code for the correction (`WorldMagneticModel.swift`).
+  - The reading is for the top edge of the iPad, so account for landscape and for the screen facing into the room. Metal stands and magnetic covers can throw it off.
+  - To follow the iPad to a new place, the server would need to work out planes and hills per viewer. Today it assumes one location.
 
 ## Open questions
 
