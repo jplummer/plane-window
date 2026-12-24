@@ -49,6 +49,20 @@ const ahead = (home, az, nm) => {
   return [lat * 180 / Math.PI, home.lon + Math.atan2(Math.sin(a) * Math.sin(d) * Math.cos(p), Math.cos(d) - Math.sin(p) * Math.sin(lat)) * 180 / Math.PI];
 };
 
+// One dropped tile would lose the whole skyline, so give each a few tries.
+async function getTile(name) {
+  for (let left = 3; ; ) {
+    try {
+      const res = await fetch(`${TILES}/${name}.png`, { signal: AbortSignal.timeout(20000) });
+      if (!res.ok) throw new Error('elevation map: HTTP ' + res.status);
+      return decodePng(Buffer.from(await res.arrayBuffer()));
+    } catch (e) {
+      if (!--left) throw e;
+      await new Promise(done => setTimeout(done, 1500));
+    }
+  }
+}
+
 export async function buildSkyline(home) {
   const samples = [], need = new Set(), dists = [];
   for (let mi = BANDS[0][0]; mi < 60; mi *= 1.012) dists.push(mi);
@@ -60,11 +74,7 @@ export async function buildSkyline(home) {
   }
   const tiles = new Map(), queue = [...need];
   await Promise.all(Array.from({ length: 6 }, async () => {
-    for (let t; (t = queue.pop());) {
-      const res = await fetch(`${TILES}/${t}.png`, { signal: AbortSignal.timeout(20000) });
-      if (!res.ok) throw new Error('elevation map: HTTP ' + res.status);
-      tiles.set(t, decodePng(Buffer.from(await res.arrayBuffer())));
-    }
+    for (let t; (t = queue.pop());) tiles.set(t, await getTile(t));
   }));
   const bands = BANDS.map(() => new Array(360 / STEP).fill(-9));
   for (const [i, mi, t, x, y] of samples) {

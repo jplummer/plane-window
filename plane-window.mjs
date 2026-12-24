@@ -49,11 +49,11 @@ const base = DEMO || !hasHome ? readSettings(EXAMPLE_FILE) : saved;
 const AIRPORT = { ...EUG, ...base.airport };
 const HOME = base.home ?? { lat: AIRPORT.lat, lon: AIRPORT.lon, elevFt: AIRPORT.elevFt };
 
-let hills = null;
+let hills = null;           // null until the maps arrive; the page works without them, and adds them when they do
 async function loadHills() {
   const file = path.join(HERE, DEMO ? 'plane-window-skyline-demo.json' : 'plane-window-skyline.json');
   try { hills = await skyline(HOME, file); }
-  catch (e) { console.error('No terrain yet:', e.message); setTimeout(loadHills, 10 * 6e4); }
+  catch (e) { console.error('No hills yet, trying again in a minute:', e.message); setTimeout(loadHills, 6e4); }
 }
 
 // ---------- geometry ----------
@@ -163,13 +163,20 @@ function routeFor(cs) {
 }
 let weather = null;
 async function pollWeather() {
-  if (DEMO) { weather = { ceiling: 4500, visMi: 10, at: Date.now() }; return; }
+  if (DEMO) { weather = { ceiling: 4500, visMi: 10, at: Date.now() }; return true; }
   try {
     const m = (await getJson('https://aviationweather.gov/api/data/metar?ids=' + AIRPORT.icao + '&format=json'))[0];
     const lids = (m.clouds || []).filter(c => ['BKN', 'OVC', 'OVX', 'VV'].includes(c.cover) && c.base != null).map(c => c.base);
     weather = { ceiling: lids.length ? Math.min(...lids) : null, visMi: parseFloat(m.visib) || 10, at: Date.now() };
-  } catch { if (weather && Date.now() - weather.at > 2 * 36e5) weather = null; }
+  } catch (e) {
+    console.error('No weather report, trying again in a minute:', e.message);
+    if (weather && Date.now() - weather.at > 2 * 36e5) weather = null;
+    return false;
+  }
+  return true;
 }
+// Without a report the page can't tell which planes are above the clouds, so retry soon after a failure.
+async function weatherLoop() { setTimeout(weatherLoop, await pollWeather() ? 10 * 6e4 : 6e4); }
 
 // ---------- settings and log ----------
 let settings = { facing: base.facing ?? 270, width: base.width ?? 120 };
@@ -471,5 +478,5 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
     const lan = Object.values(os.networkInterfaces()).flat().find(i => i.family === 'IPv4' && !i.internal)?.address;
     console.log(`Plane window${DEMO ? ' (demo)' : ''}\n  On this computer: http://localhost:${PORT}` + (lan ? `\n  On your tablet:   http://${lan}:${PORT}` : ''));
   });
-  loadHills(); await pollWeather(); setInterval(pollWeather, 10 * 6e4); loop();
+  loadHills(); await weatherLoop(); loop();
 }

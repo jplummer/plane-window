@@ -48,7 +48,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 - Positions: adsb.fi, falling back to adsb.lol. No key needed. Polled every 5 seconds with the page open, every 15 without.
 - Routes: adsbdb, looked up by flight number. ADS-B doesn't broadcast origin or destination, and the table goes stale, so the script checks each route against the plane's movement.
-- Cloud base: the EUG weather report from aviationweather.gov, every 10 minutes.
+- Cloud base: the EUG weather report from aviationweather.gov, every 10 minutes, or a minute after a failure.
 - Some small planes may not broadcast ADS-B at all, and won't appear.
 
 ### Files it creates
@@ -63,6 +63,7 @@ Started 2026-12-23. The web page works on live data and is ready for a week's tr
 
 ## Done
 
+- [x] 2026-12-24: Retry failed hill maps and weather reports within a minute, and run without hills until the maps arrive.
 - [x] 2026-12-24: Make the airport a setting, and run the demo from the Utah State Capitol, looking toward SLC.
 - [x] 2026-12-24: Never run the demo from the home location, and keep it from saving over the real window settings.
 - [x] 2026-12-23: Say "Out of view" in the Nearby list only when another plane in the list is in view.
