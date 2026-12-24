@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff } from './plane-window.mjs';
+import { readPhoto } from './setup.mjs';
 
 test('a plane is overhead only when it is both close and low', () => {
   assert.equal(isOverhead({ miles: 0.4, agl: 2500 }), true);
@@ -123,4 +124,36 @@ test('with several airports to choose from and no route, it names none', () => {
   const p = out('LAX', 22, 70, { msl: 7000, gs: 230, track: 250, vr: -900 });
   assert.deepEqual(doing(p), ['nearby', undefined, null]);
   assert.deepEqual(doing(p, [], { airport: 'KLAX', phase: 'arriving' }), ['arriving', 'LAX', null]);   // unless it already had
+});
+
+// A photo file with just enough in it: the camera's location block, in either byte order.
+function photo({ little = true, place = true, facing = null, north = 'T' } = {}) {
+  const b = Buffer.alloc(400);
+  const w16 = (x, o) => little ? b.writeUInt16LE(x, o) : b.writeUInt16BE(x, o), w32 = (x, o) => little ? b.writeUInt32LE(x, o) : b.writeUInt32BE(x, o);
+  let at = 42, data = 200, n = 0;
+  const entry = (tag, kind, count) => { w16(tag, at); w16(kind, at + 2); w32(count, at + 4); at += 12; n++; return at - 4; };
+  const letter = (tag, c) => b.write(c, entry(tag, 2, 2)), ratios = (tag, list) => {
+    w32(data, entry(tag, 5, list.length));
+    for (const x of list) { w32(Math.round(x * 100), data); w32(100, data + 4); data += 8; }
+  };
+  b.write(little ? 'II' : 'MM', 0); w16(42, 2); w32(8, 4);
+  w16(1, 8); w16(0x8825, 10); w16(4, 12); w32(1, 14); w32(40, 18);
+  if (place) { letter(1, 'N'); ratios(2, [40, 46, 38.64]); letter(3, 'W'); ratios(4, [111, 53, 17.52]); }
+  if (facing != null) { letter(16, north); ratios(17, [facing]); }
+  w16(n, 40);
+  return new Uint8Array(Buffer.concat([Buffer.from([255, 216, 255, 225, 1, 152]), Buffer.from('Exif\0\0', 'latin1'), b])).buffer;
+}
+test('a photo gives the place and the direction it was taken', () => {
+  for (const little of [true, false]) {
+    const p = readPhoto(photo({ little, facing: 275.5 }));
+    assert.ok(Math.abs(p.lat - 40.7774) < 1e-4 && Math.abs(p.lon + 111.8882) < 1e-4);
+    assert.equal(p.facing, 275.5);
+    assert.equal(p.magnetic, false);
+  }
+  assert.equal(readPhoto(photo({ facing: 10, north: 'M' })).magnetic, true);
+});
+test('a photo missing either one says so by leaving it out', () => {
+  assert.equal(readPhoto(photo()).facing, undefined);
+  assert.equal(readPhoto(photo({ place: false, facing: 90 })).lat, undefined);
+  assert.deepEqual(readPhoto(new ArrayBuffer(500)), {});
 });

@@ -35,6 +35,9 @@ What makes that hard:
 
 ## Open tasks
 
+- [ ] Try setup on an iPhone with a photo of the real view, and note how far off the direction is.
+- [ ] Setup, next: look up an address when a photo has no location.
+- [ ] Setup, next: say what to expect, and choose the starting split, from a table of how busy the sky is.
 - [ ] Check whether planes just above the horizon toward EUG are visible, or whether trees and roofs hide them. This decides whether landings or departures are the main show.
 - [ ] Compare a plane you can see with its place on the page, and adjust the window center and width if it's off.
 - [ ] Run it for a week.
@@ -52,7 +55,7 @@ What makes that hard:
   - Safari's compass reading is `webkitCompassHeading`, which is nonstandard. Check on a device whether it's relative to magnetic or true north. The gap is about 15° around Eugene. ~/Projects/pointer-ar has code for the correction (`WorldMagneticModel.swift`).
   - The reading is for the top edge of the device, so account for landscape. Metal stands and magnetic covers can throw it off.
 - Address lookup: the US Census geocoder is free, needs no key, and worked in a test.
-- Aerial photos: the USGS tiles are free but stop at zoom 16, too coarse to pick out a wall. Look for something sharper.
+- Aerial photos: the USGS tiles are free and stop at zoom 16. That's enough to recognize streets and roofs, which setup uses, but too coarse to pick out a wall.
 
 ## Open questions
 
@@ -105,7 +108,7 @@ Checked 2026-12-24 with ADS-B Exchange's free hourly snapshots for 2026-07-01 an
 
 ### Files it creates
 
-- `plane-window-settings.json`: the home location (height is optional), plus the window center and width saved from the page.
+- `plane-window-settings.json`: the home location (height is optional), the previous one in case a move was a mistake, plus the window center and width saved from the page.
 - `plane-window-skyline.json`: the hills around the house, worked out once by `terrain.mjs` from public elevation maps. Bare ground only.
 - `plane-window-log.csv`: a `crossed` row when a plane enters the window, a `spottable` row when it should be easy to see (close enough, below the clouds, not behind a hill), an `overhead` row when one flies over, at its closest.
 
@@ -115,6 +118,7 @@ Checked 2026-12-24 with ADS-B Exchange's free hourly snapshots for 2026-07-01 an
 
 ## Done
 
+- [x] 2026-12-24: Set up from a photo of the view: check the wedge on an aerial photo, turn it if needed, save. Moving works the same way, without a restart.
 - [x] 2026-12-24: Draw hidden planes in full ink instead of faint grey.
 - [x] 2026-12-24: Test whether a photo can supply location and heading on a plain page.
 - [x] 2026-12-24: Work everything out from a location and a heading: airports, ground height, altitude correction, weather station, and search area. Checked on live traffic at LAX, SEA, XNA, and STS. EUG had only planes passing over.

@@ -8,8 +8,8 @@
 // Then open the address it prints on any device on the same network.
 // Needs Node 18 or newer. No packages to install.
 //
-// First, copy plane-window-settings.example.json to plane-window-settings.json and put your
-// own location in it. All the files below reveal where you live. Git ignores them; keep it that way.
+// The first time, it opens a setup page that takes your location and direction from a photo of the view.
+// All the files below reveal where you live. Git ignores them; keep it that way.
 //
 //   plane-window-settings.json   your location, plus the window direction and width set on the page
 //   plane-window-skyline*.json   the hills around you, worked out on the first run by terrain.mjs
@@ -23,6 +23,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { skyline, savedSkyline, groundFt, hillsBefore } from './terrain.mjs';
+import { SETUP_PAGE } from './setup.mjs';
 
 const PORT = Number(process.env.PORT || 8765);
 const RADIUS_NM = 40;
@@ -43,8 +44,8 @@ const readSettings = file => {
     console.error(`Could not read ${path.basename(file)}: ${e.message}`); process.exit(1);
   }
 };
-const saved = readSettings(SETTINGS_FILE);
-const hasHome = [saved.home?.lat, saved.home?.lon].every(Number.isFinite);
+let saved = readSettings(SETTINGS_FILE);
+let hasHome = [saved.home?.lat, saved.home?.lon].every(Number.isFinite);
 // The demo never uses your location, so its screenshots are safe to share. It runs from the viewpoint in the example file.
 const base = DEMO || !hasHome ? readSettings(EXAMPLE_FILE) : saved;
 // ---------- geometry ----------
@@ -92,19 +93,28 @@ export function lookAround(home) {
   // Not every airport reports the weather, so ask for a few and use the nearest that answers.
   return { near, main, center, stations: all.slice(0, 5), geoidFt: all.find(a => a.geoidFt != null).geoidFt };
 }
-const HOME = { ...base.home };
-const AROUND = lookAround(HOME);
-const elevKnown = Number.isFinite(HOME.elevFt);
-if (!elevKnown) HOME.elevFt = AROUND.stations[0].elevFt;     // close enough until the maps arrive
+let HOME, AROUND, elevKnown;
+function settle(home) {
+  HOME = { ...home };
+  AROUND = lookAround(HOME);
+  elevKnown = Number.isFinite(HOME.elevFt);
+  if (!elevKnown) HOME.elevFt = AROUND.stations[0].elevFt;     // close enough until the maps arrive
+}
+settle(base.home);
 const groundLevel = () => AROUND.main?.elevFt ?? HOME.elevFt;
 
 let hills = null;           // null until the maps arrive; the page works without them, and adds them when they do
 async function loadHills() {
   const file = path.join(HERE, DEMO ? 'plane-window-skyline-demo.json' : 'plane-window-skyline.json');
+  const home = HOME;          // if you move while the maps are loading, drop these
   try {
-    if (!elevKnown) HOME.elevFt = savedSkyline(HOME, file)?.home.elevFt ?? await groundFt(HOME);
-    hills = await skyline(HOME, file);
-  } catch (e) { console.error('No hills yet, trying again in a minute:', e.message); setTimeout(loadHills, 6e4); }
+    if (!elevKnown) home.elevFt = savedSkyline(home, file)?.home.elevFt ?? await groundFt(home);
+    const found = await skyline(home, file);
+    if (home === HOME) hills = found;
+  } catch (e) {
+    console.error('No hills yet, trying again in a minute:', e.message);
+    setTimeout(() => { if (home === HOME) loadHills(); }, 6e4);
+  }
 }
 
 // ---------- naming ----------
@@ -251,7 +261,7 @@ async function getJson(url) {
   if (!res.ok) { const e = new Error('HTTP ' + res.status); e.status = res.status; throw e; }
   return res.json();
 }
-const FEEDS = [
+const feeds = () => [
   { name: 'adsb.fi', url: `https://opendata.adsb.fi/api/v3/lat/${AROUND.center.lat}/lon/${AROUND.center.lon}/dist/${RADIUS_NM}` },
   { name: 'adsb.lol', url: `https://api.adsb.lol/v2/point/${AROUND.center.lat}/${AROUND.center.lon}/${RADIUS_NM}` },
 ];
@@ -286,10 +296,12 @@ function routeFor(cs) {
 let weather = null;
 async function pollWeather() {
   if (DEMO) { weather = { ceiling: 4500, visMi: 10, elevFt: groundLevel(), at: Date.now() }; return true; }
+  const around = AROUND;
   try {
     const reports = await getJson('https://aviationweather.gov/api/data/metar?ids=' + AROUND.stations.map(a => a.icao).join(',') + '&format=json');
     const station = AROUND.stations.find(a => reports.some(m => m.icaoId === a.icao));
     if (!station) throw new Error('no station nearby is reporting');
+    if (around !== AROUND) return true;      // moved while this was loading
     const m = reports.find(m => m.icaoId === station.icao);
     const lids = (m.clouds || []).filter(c => ['BKN', 'OVC', 'OVX', 'VV'].includes(c.cover) && c.base != null).map(c => c.base);
     weather = { ceiling: lids.length ? Math.min(...lids) : null, visMi: parseFloat(m.visib) || 10, elevFt: station.elevFt, at: Date.now() };
@@ -415,11 +427,11 @@ function ingest(list, feed) {
 }
 let feedIndex = 0;
 async function pollPlanes() {
-  const f = FEEDS[feedIndex];
-  try { ingest((await getJson(f.url)).ac || [], f.name); }
+  const around = AROUND, f = feeds()[feedIndex];
+  try { const found = (await getJson(f.url)).ac || []; if (around === AROUND) ingest(found, f.name); }
   catch (e) {
     state.error = `${f.name}: ${e.message}`;
-    feedIndex = (feedIndex + 1) % FEEDS.length;     // try the other feed next time
+    feedIndex = (feedIndex + 1) % feeds().length;     // try the other feed next time
   }
 }
 async function loop() {
@@ -427,6 +439,22 @@ async function loop() {
   if (DEMO) ingest(demoPlanes(), 'demo'); else await pollPlanes();
   const every = state.error ? 15000 : t - lastViewer < 30000 ? 5000 : 15000;
   setTimeout(loop, DEMO ? 2000 : every);
+}
+
+// ---------- moving in ----------
+let moves = 0, running = false;
+async function start() { running = true; loadHills(); await weatherLoop(); loop(); }
+// Takes effect at once. The old place stays in the settings file, as "previous", in case this was a mistake.
+function moveTo(home, view) {
+  const { home: was, facing, width } = saved;
+  const next = { ...saved, home, ...view, ...(was && { previous: { home: was, facing, width } }) };
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(next, null, 2) + '\n');
+  saved = next; settings = view; hasHome = true;
+  settle(home);
+  hills = weather = lastSeen = null; memory.clear(); passes.clear();
+  state = { planes: [], feed: null, updated: 0, error: null };
+  moves++;
+  if (running) { loadHills(); pollWeather(); } else start();
 }
 
 // ---------- demo ----------
@@ -455,22 +483,37 @@ function demoPlanes() {
 // ---------- web server ----------
 const readBody = req => new Promise((ok, no) => { let b = ''; req.on('data', d => { b += d; if (b.length > 2000) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(b)); req.on('error', no); });
 function snapshot() {
-  return { ...state, now: Date.now(), settings, airports: AROUND.near.map(a => ({ iata: a.iata, label: a.label, served: a.served, runways: a.runways, miles: a.miles, off: angleDiff(a.az, settings.facing) })), version: PAGE_VERSION, hasHills: !!hills, weather, tally, lastSeen, flyover: flyover(), demo: DEMO,
+  return { ...state, now: Date.now(), settings, airports: AROUND.near.map(a => ({ iata: a.iata, label: a.label, served: a.served, runways: a.runways, miles: a.miles, off: angleDiff(a.az, settings.facing) })), version: PAGE_VERSION + '-' + moves, hasHills: !!hills, weather, tally, lastSeen, flyover: flyover(), demo: DEMO,
     night: sunAltitude(Date.now(), HOME.lat, HOME.lon) < -4 };
 }
 const server = http.createServer(async (req, res) => {
   const send = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };
   const json = (code, o) => send(code, 'application/json', JSON.stringify(o));
   try {
+    if (req.method === 'GET' && req.url === '/setup') return send(200, 'text/html; charset=utf-8', SETUP_PAGE);
+    if (!DEMO && !hasHome && req.method === 'GET') { res.writeHead(302, { location: '/setup' }); return res.end(); }
     if (req.method === 'GET' && req.url === '/') return send(200, 'text/html; charset=utf-8', PAGE);
     if (req.method === 'GET' && req.url === '/api/state') { lastViewer = Date.now(); return json(200, snapshot()); }
     if (req.method === 'GET' && req.url === '/api/hills') return json(200, hills && { step: hills.step, bands: hills.bands });
     if (req.method === 'POST') {
       if (!/^application\/json/.test(req.headers['content-type'] || '')) return json(415, {});
       const b = JSON.parse(await readBody(req));
-      if (req.url === '/api/settings' && Number.isFinite(b.facing) && Number.isFinite(b.width)) {
-        settings = { facing: ((Math.round(b.facing) % 360) + 360) % 360, width: Math.min(180, Math.max(30, Math.round(b.width))) };
-        if (!DEMO) fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ ...saved, ...settings }, null, 2) + '\n');
+      const view = Number.isFinite(b.facing) && Number.isFinite(b.width) &&
+        { facing: ((Math.round(b.facing) % 360) + 360) % 360, width: Math.min(180, Math.max(30, Math.round(b.width))) };
+      const home = Math.abs(b.lat) <= 85 && Math.abs(b.lon) <= 180 && { lat: Number(b.lat.toFixed(5)), lon: Number(b.lon.toFixed(5)) };
+      // Shows what's around a place without keeping it.
+      if (req.url === '/api/around' && home) {
+        const { near, stations } = lookAround(home);
+        return json(200, { covered: stations[0].miles < 300, replaces: hasHome && !DEMO, near: near.map(({ label, served, az }) => ({ label, served, az })) });
+      }
+      if (req.url === '/api/setup' && home && view) {
+        if (DEMO) return json(403, {});
+        moveTo(home, view);
+        return json(200, {});
+      }
+      if (req.url === '/api/settings' && view) {
+        settings = view;
+        if (!DEMO) { saved = { ...saved, ...settings }; fs.writeFileSync(SETTINGS_FILE, JSON.stringify(saved, null, 2) + '\n'); }
         if (DEMO) ingest(demoPlanes(), 'demo'); else state.planes.forEach(p => { p.off = angleDiff(p.az, settings.facing); Object.assign(p, sight(p, settings.width)); });
         return json(200, snapshot());
       }
@@ -527,7 +570,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 footer{--mid:#434b48;position:absolute;left:0;right:0;bottom:0;z-index:3;pointer-events:none;padding:4px 24px 14px;font-size:14px;color:var(--mid);display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
 .night footer{--mid:#a0a9a5}footer a,footer details{pointer-events:auto}footer a{color:inherit}#facts{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:flex-end;text-align:right}summary{cursor:pointer;padding:6px 0}
 /* Opens over the map, so the view being adjusted keeps its size. */
-details form{position:absolute;z-index:3;left:12px;bottom:100%;max-width:min(560px,calc(100vw - 24px));background:var(--paper);border:1.5px solid var(--ink);border-radius:4px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px 16px;font-size:16px;color:var(--ink)}
+details form a{color:inherit}details form{position:absolute;z-index:3;left:12px;bottom:100%;max-width:min(560px,calc(100vw - 24px));background:var(--paper);border:1.5px solid var(--ink);border-radius:4px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px 16px;font-size:16px;color:var(--ink)}
 input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;color:inherit;border:1.5px solid var(--ink);border-radius:4px;margin-left:6px}
 #split{display:flex;align-items:center;gap:10px}#split input{width:220px;border:0;padding:0;margin:0;accent-color:var(--ink)}
 #lined{display:flex;align-items:center;gap:10px;min-height:44px}#lined input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--ink)}
@@ -537,7 +580,7 @@ input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;co
 </style></head><body>
 <div id="sky" aria-label="The sky as seen from the window"></div>
 <main id="map" aria-label="Map from above, turned so the way the window looks is up"><div id="marks" aria-hidden="true"></div><section id="info" aria-live="polite"><p id="when" hidden></p><h1 id="name">Looking for planes</h1><p id="what"></p><p id="how"></p></section></main>
-<footer><details><summary>Adjust the view</summary><form id="set"><label id="split">Map<input name="split" type="range" min="20" max="60" aria-label="Height of the window view, as a percentage of the screen">Window</label><span>Drag toward the one you want bigger.</span><label id="lined"><input name="lined" type="checkbox">Line up the window with the map</label><span>Squeezes the middle and stretches the sides. Works up to 150 degrees wide. Each device keeps its own size and spacing.</span><label>Center, in compass degrees<input name="facing" type="number" min="0" max="359" required></label><label>Width of view, in degrees<input name="width" type="number" min="30" max="180" required></label><button class="act">Save</button><span>West is 270. If planes show up left of where you see them, lower the center.</span></form></details>
+<footer><details><summary>Adjust the view</summary><form id="set"><label id="split">Map<input name="split" type="range" min="20" max="60" aria-label="Height of the window view, as a percentage of the screen">Window</label><span>Drag toward the one you want bigger.</span><label id="lined"><input name="lined" type="checkbox">Line up the window with the map</label><span>Squeezes the middle and stretches the sides. Works up to 150 degrees wide. Each device keeps its own size and spacing.</span><label>Center, in compass degrees<input name="facing" type="number" min="0" max="359" required></label><label>Width of view, in degrees<input name="width" type="number" min="30" max="180" required></label><button class="act">Save</button><span>West is 270. If planes show up left of where you see them, lower the center.</span><a href="/setup">Set up a different window</a></form></details>
 <span id="warn" hidden></span><div id="facts"><span id="count"></span><span>Planes: <a href="https://adsb.fi">adsb.fi</a> or <a href="https://adsb.lol">adsb.lol</a>. Routes: <a href="https://github.com/vradarserver/standing-data">VRS</a>, <a href="https://www.adsbdb.com">adsbdb</a></span></div></footer>
 <script>
 const $=i=>document.getElementById(i),sky=$('sky');let S=null,version='',pin=null,quiet=null,els={},blips={},missed=0;
@@ -684,14 +727,11 @@ addEventListener('resize',redraw);tick();
 const PAGE_VERSION = createHash('sha256').update(PAGE).digest('hex').slice(0, 12);
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (!DEMO && !hasHome) {
-    console.error('No location set. Copy plane-window-settings.example.json to plane-window-settings.json\nand put your latitude and longitude in it. To look around first, add --demo.');
-    process.exit(1);
-  }
   server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is busy. Try: PORT=8766 node plane-window.mjs` : e.message); process.exit(1); });
   server.listen(PORT, () => {
     const lan = Object.values(os.networkInterfaces()).flat().find(i => i.family === 'IPv4' && !i.internal)?.address;
     console.log(`Plane window${DEMO ? ' (demo)' : ''}\n  On this computer: http://localhost:${PORT}` + (lan ? `\n  On your tablet:   http://${lan}:${PORT}` : ''));
   });
-  loadHills(); await weatherLoop(); loop();
+  if (DEMO || hasHome) start();
+  else console.log('  No window set up yet. Open the address on your phone to do it.');
 }
