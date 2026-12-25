@@ -27,15 +27,16 @@ What makes that hard:
 - Browsers share location and compass readings only with secure (HTTPS) pages. A page served by the frame or the Mac is plain HTTP.
 - The frame's heading isn't the window's. What matters is the way the window looks.
 - Compasses can be off indoors, so the person needs a way to check and correct the heading.
-- Trees and buildings shape what a person sees more than hills do, and we have no data on them. So "turn the wedge until it matches your view" is a hard thing to ask. Tapping the wall the window is on may be easier.
-- A photo of the view could show the trees and roofs. It can supply the location and heading too. Tested 2026-12-24 on Jon's iPhone, on a plain HTTP page: a photo picked from the library kept both, with the direction from true north. A photo taken through the page kept neither. So ask for a photo taken with the Camera app, and have an address as the fallback, since location can be switched off in the photo picker.
+- Trees and buildings shape what a person sees more than hills do, and we have no data on them. So "turn the wedge until it matches your view" is a hard thing to ask. Tapping something straight ahead on a street map is easier, and setup now works that way.
+- A photo of the view could show the trees and roofs. It can supply the location too. Tested 2026-12-24 on Jon's iPhone, on a plain HTTP page: a photo picked from the library kept its location and direction. A photo taken through the page kept neither. The direction was about 100° off for a landscape photo, so setup ignores it. So ask for a photo taken with the Camera app, and have an address as the fallback, since location can be switched off in the photo picker.
 - Looking up a location from nearby Wi-Fi networks is possible, but free coverage is patchy, and it sends the network list to someone else.
 - E-ink is slow and has few greys. Planes can't glide, and there may be nothing to tap.
+- Much later, the frame will need to update itself over Wi-Fi. The settings have to survive that, so keep them apart from the code.
 - The home location stays private. The plane feeds never receive it, and setup shouldn't change that.
 
 ## Open tasks
 
-- [ ] Try setup on an iPhone with a photo of the real view, and note how far off the direction is.
+- [ ] Set the direction on an iPhone by tapping the map, then compare it with a direction worked out some other way. Within about 5° is good enough for other people to use.
 - [ ] Setup, next: look up an address when a photo has no location.
 - [ ] Setup, next: say what to expect, and choose the starting split, from a table of how busy the sky is.
 - [ ] Check whether planes just above the horizon toward EUG are visible, or whether trees and roofs hide them. This decides whether landings or departures are the main show.
@@ -55,7 +56,7 @@ What makes that hard:
   - Safari's compass reading is `webkitCompassHeading`, which is nonstandard. Check on a device whether it's relative to magnetic or true north. The gap is about 15° around Eugene. ~/Projects/pointer-ar has code for the correction (`WorldMagneticModel.swift`).
   - The reading is for the top edge of the device, so account for landscape. Metal stands and magnetic covers can throw it off.
 - Address lookup: the US Census geocoder is free, needs no key, and worked in a test.
-- Aerial photos: the USGS tiles are free and stop at zoom 16. That's enough to recognize streets and roofs, which setup uses, but too coarse to pick out a wall.
+- Maps: the USGS tiles are free and stop at zoom 16. Setup uses the street map, which has street names and building outlines. New houses may be missing from it. The aerial photos are too coarse to pick out a wall.
 
 ## Open questions
 
@@ -68,6 +69,7 @@ What makes that hard:
 
 ## Settled
 
+- 2026-12-24: Location, direction, and width are set on one map, the same for first setup and later changes. The direction comes from tapping something straight ahead. The photo only gives the location. The split and spacing stay on the main page, where their effect shows.
 - 2026-12-24: Reveal planes that eyes can't see: behind trees or hills, above the clouds, below the horizon. The page's advantage is that it knows they're there. Draw them as clearly as the rest, in outline, and say what hides them.
 - 2026-12-24: At setup, tell people what to expect when it matters, such as mostly high planes passing over. Where that's so, start with mostly map.
 - 2026-12-24: When two airports are equally likely and there's no route to settle it, name neither.
@@ -118,6 +120,7 @@ Checked 2026-12-24 with ADS-B Exchange's free hourly snapshots for 2026-07-01 an
 
 ## Done
 
+- [x] 2026-12-24: Set the direction by tapping a street map, in place of matching a photo to an aerial picture. The same map replaces the center and width boxes on the main page.
 - [x] 2026-12-24: Set up from a photo of the view: check the wedge on an aerial photo, turn it if needed, save. Moving works the same way, without a restart.
 - [x] 2026-12-24: Draw hidden planes in full ink instead of faint grey.
 - [x] 2026-12-24: Test whether a photo can supply location and heading on a plain page.

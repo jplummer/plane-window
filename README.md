@@ -19,16 +19,16 @@ Open the address it prints. The demo uses made-up planes, seen from the Utah Sta
 ## Use it for your window
 
 1. Run `node plane-window.mjs` and open the address it prints on your phone, on the same network.
-2. Stand at the window, point your phone at the middle of the view, and take a photo with the Camera app. Then pick that photo on the setup page. In the iPhone's photo picker, tap Options and check that Location is on.
-3. Check the wedge against the ground, turn it if it's off, and save.
+2. Stand at the window and take a photo with the Camera app, then pick it on the setup page. Any photo you took there will do. In the iPhone's photo picker, tap Options and check that Location is on.
+3. Look out the window and tap what's straight ahead on the map, such as a street corner or a neighbor's house. Farther away works better. If the house marker is in the wrong place, drag it. Set how wide the view is, and save.
 
-The photo gives your location and the direction you're looking, and it never leaves the phone. The ground height comes from public elevation maps. Without a photo, copy `plane-window-settings.example.json` to `plane-window-settings.json` and fill it in: `facing` is the compass direction your window looks, and `width` is how many degrees you can see across. If you're well above the ground, add `elevFt` to `home` with your height above sea level in feet.
+The photo gives your location, and it never leaves the phone. The ground height comes from public elevation maps. Without a photo, copy `plane-window-settings.example.json` to `plane-window-settings.json` and fill it in: `facing` is the compass direction your window looks, and `width` is how many degrees you can see across. If you're well above the ground, add `elevFt` to `home` with your height above sea level in feet.
 
-To move, open "Adjust the view" and choose "Set up a different window".
+If planes show up to one side of where you see them, or you move, open "Adjust the view" and choose "Change where the window is or which way it looks". It opens the same map.
 
-If planes show up to one side of where you see them, open "Adjust the view" on the page. The slider there sets how much of the screen the window view gets, and each device keeps its own setting. "Line up the window with the map" puts each plane straight above its place on the map, which squeezes the middle of the view and stretches the sides.
+"Adjust the view" also has a slider for how much of the screen the window view gets. Each device keeps its own setting. "Line up the window with the map" puts each plane straight above its place on the map, which squeezes the middle of the view and stretches the sides.
 
-Anyone on your network can open the page. Don't put it on the open internet: it shows how far each plane is from your home.
+Anyone on your network can open the page. Don't put it on the open internet: its map shows where you live.
 
 ## Work on it
 
@@ -46,7 +46,7 @@ Your settings file, the log (`plane-window-log.csv`), and the saved skyline (`pl
 - Routes: the [Virtual Radar Server list](https://github.com/vradarserver/standing-data) (VRS), hosted by adsb.lol, then [adsbdb](https://www.adsbdb.com), which also supplies airline names. Planes don't broadcast where they're going, and route tables go stale, so the script hides any route the plane's own movement contradicts.
 - Hills: the public [terrain tiles on AWS](https://registry.opendata.aws/terrain-tiles/), fetched once per location. They show bare ground, without trees or buildings.
 - Airports: [OurAirports](https://ourairports.com/data/), with altitude corrections from the [National Geodetic Survey](https://geodesy.noaa.gov/). They ship in `airports.json`, and `build-airports.mjs` refreshes it.
-- Aerial pictures during setup: the [US Geological Survey](https://basemap.nationalmap.gov). Your phone fetches the ones around your house, so that service can tell roughly where you are.
+- Street map during setup: the [US Geological Survey](https://basemap.nationalmap.gov). Your phone fetches the part around your house, so that service can tell roughly where you are.
 - Cloud base: [aviationweather.gov](https://aviationweather.gov).
 
 Run one copy at a time. Two can trip adsb.fi's rate limit.

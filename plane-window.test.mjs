@@ -1,8 +1,8 @@
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff } from './plane-window.mjs';
-import { readPhoto } from './setup.mjs';
+import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff, bearing } from './plane-window.mjs';
+import { readPhoto, toWorld, toPlace, headingTo } from './setup.mjs';
 
 test('a plane is overhead only when it is both close and low', () => {
   assert.equal(isOverhead({ miles: 0.4, agl: 2500 }), true);
@@ -127,7 +127,7 @@ test('with several airports to choose from and no route, it names none', () => {
 });
 
 // A photo file with just enough in it: the camera's location block, in either byte order.
-function photo({ little = true, place = true, facing = null, north = 'T' } = {}) {
+function photo({ little = true, place = true } = {}) {
   const b = Buffer.alloc(400);
   const w16 = (x, o) => little ? b.writeUInt16LE(x, o) : b.writeUInt16BE(x, o), w32 = (x, o) => little ? b.writeUInt32LE(x, o) : b.writeUInt32BE(x, o);
   let at = 42, data = 200, n = 0;
@@ -139,21 +139,29 @@ function photo({ little = true, place = true, facing = null, north = 'T' } = {})
   b.write(little ? 'II' : 'MM', 0); w16(42, 2); w32(8, 4);
   w16(1, 8); w16(0x8825, 10); w16(4, 12); w32(1, 14); w32(40, 18);
   if (place) { letter(1, 'N'); ratios(2, [40, 46, 38.64]); letter(3, 'W'); ratios(4, [111, 53, 17.52]); }
-  if (facing != null) { letter(16, north); ratios(17, [facing]); }
   w16(n, 40);
   return new Uint8Array(Buffer.concat([Buffer.from([255, 216, 255, 225, 1, 152]), Buffer.from('Exif\0\0', 'latin1'), b])).buffer;
 }
-test('a photo gives the place and the direction it was taken', () => {
+test('a photo gives the place it was taken', () => {
   for (const little of [true, false]) {
-    const p = readPhoto(photo({ little, facing: 275.5 }));
+    const p = readPhoto(photo({ little }));
     assert.ok(Math.abs(p.lat - 40.7774) < 1e-4 && Math.abs(p.lon + 111.8882) < 1e-4);
-    assert.equal(p.facing, 275.5);
-    assert.equal(p.magnetic, false);
   }
-  assert.equal(readPhoto(photo({ facing: 10, north: 'M' })).magnetic, true);
 });
-test('a photo missing either one says so by leaving it out', () => {
-  assert.equal(readPhoto(photo()).facing, undefined);
-  assert.equal(readPhoto(photo({ place: false, facing: 90 })).lat, undefined);
+test('a photo without a place says so by leaving it out', () => {
+  assert.equal(readPhoto(photo({ place: false })).lat, undefined);
   assert.deepEqual(readPhoto(new ArrayBuffer(500)), {});
+});
+
+test('tapping something on the map gives its compass direction', () => {
+  const house = { lat: 40.7774, lon: -111.8882 };
+  for (const [north, east] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, -1], [-2, 1]]) {
+    const thing = { lat: house.lat + north * 0.003, lon: house.lon + east * 0.003 };
+    const off = angleDiff(headingTo(toWorld(house.lat, house.lon), toWorld(thing.lat, thing.lon)), bearing(house, thing));
+    assert.ok(Math.abs(off) < 0.05, `${north}, ${east} is off by ${off}`);
+  }
+});
+test('a place survives the trip to the map and back', () => {
+  const p = toPlace(toWorld(40.7774, -111.8882));
+  assert.ok(Math.abs(p.lat - 40.7774) < 1e-9 && Math.abs(p.lon + 111.8882) < 1e-9);
 });
