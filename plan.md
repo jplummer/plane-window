@@ -60,7 +60,7 @@ What makes that hard:
 
 ## Open questions
 
-- Which spacing is better for the window view: even, or lined up with the map? Even is the default. Try both, then keep one.
+- Which spacing is better for the window view: even, or with each plane straight above its spot on the map? Even is the default. Try both, then keep one.
 - Does the map's scale work on real traffic? It gives near distances more room than far ones, so a plane's path can look slightly bent.
 - How often do the public feeds lose planes low on approach?
 - How far away can we spot small planes? The script guesses 6 miles.
@@ -120,6 +120,7 @@ Checked 2026-12-24 with ADS-B Exchange's free hourly snapshots for 2026-07-01 an
 
 ## Done
 
+- [x] 2026-12-25: Rename the spacing option to say what it does: "Put each plane straight above its spot on the map."
 - [x] 2026-12-25: Log a slow spell at the weather service once when it starts and once when it ends, and retry less often.
 - [x] 2026-12-24: Set the direction by tapping a street map, in place of matching a photo to an aerial picture. The same map replaces the center and width boxes on the main page.
 - [x] 2026-12-24: Set up from a photo of the view: check the wedge on an aerial photo, turn it if needed, save. Moving works the same way, without a restart.

@@ -26,7 +26,7 @@ The photo gives your location, and it never leaves the phone. The ground height 
 
 If planes show up to one side of where you see them, or you move, open "Adjust the view" and choose "Change where the window is or which way it looks". It opens the same map.
 
-"Adjust the view" also has a slider for how much of the screen the window view gets. Each device keeps its own setting. "Line up the window with the map" puts each plane straight above its place on the map, which squeezes the middle of the view and stretches the sides.
+"Adjust the view" also has a slider for how much of the screen the window view gets. Each device keeps its own setting. "Put each plane straight above its spot on the map" makes the two views agree from side to side. It squeezes the middle of the window view and stretches the sides.
 
 Anyone on your network can open the page. Don't put it on the open internet: its map shows where you live.
 
