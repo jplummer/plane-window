@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff, bearing } from './plane-window.mjs';
-import { readPhoto, toWorld, toPlace, headingTo } from './setup.mjs';
+import { readPhoto, toWorld, toPlace, headingTo, spanOf } from './setup.mjs';
+import { standouts, boxAround } from './landmarks.mjs';
 
 test('a plane is overhead only when it is both close and low', () => {
   assert.equal(isOverhead({ miles: 0.4, agl: 2500 }), true);
@@ -164,4 +165,24 @@ test('tapping something on the map gives its compass direction', () => {
 test('a place survives the trip to the map and back', () => {
   const p = toPlace(toWorld(40.7774, -111.8882));
   assert.ok(Math.abs(p.lat - 40.7774) < 1e-9 && Math.abs(p.lon + 111.8882) < 1e-9);
+});
+test('the edges of the view give its middle and width, across north too', () => {
+  assert.deepEqual(spanOf(200, 300), { facing: 250, width: 100 });
+  assert.deepEqual(spanOf(320, 60), { facing: 10, width: 100 });
+  assert.equal(spanOf(300, 200), null);        // right of it is left of it
+  assert.equal(spanOf(200, 210), null);
+});
+test('landmarks are the things that look tallest from the house, far enough away to aim by', () => {
+  const home = { lat: 40, lon: -100 }, at = (north, tags) => ({ lat: 40 + north / 69, lon: -100, tags });
+  const names = standouts([
+    at(0.05, { building: 'yes', height: '90', name: 'Next door' }),
+    at(2, { natural: 'peak', ele: '900', name: 'Big Hill' }),
+    at(3, { man_made: 'water_tower', height: '150 ft' }),
+    at(-1, { building: 'church', name: 'St. Example' }),
+    at(5, { man_made: 'mast' }),
+  ], home, 1000).map(m => m.name);
+  assert.deepEqual(names, ['Big Hill', 'Water tower', 'St. Example']);
+});
+test('the landmark search is for a rounded-off area', () => {
+  assert.equal(boxAround({ lat: 40.7774, lon: -111.8882 }), boxAround({ lat: 40.7901, lon: -111.9122 }));
 });

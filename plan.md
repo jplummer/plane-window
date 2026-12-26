@@ -56,7 +56,8 @@ What makes that hard:
   - Safari's compass reading is `webkitCompassHeading`, which is nonstandard. Check on a device whether it's relative to magnetic or true north. The gap is about 15° around Eugene. ~/Projects/pointer-ar has code for the correction (`WorldMagneticModel.swift`).
   - The reading is for the top edge of the device, so account for landscape. Metal stands and magnetic covers can throw it off.
 - Address lookup: the US Census geocoder is free, needs no key, and worked in a test.
-- Maps: the USGS tiles are free and stop at zoom 16. Setup uses the street map, which has street names and building outlines. New houses may be missing from it. The aerial photos are too coarse to pick out a wall.
+- Maps: setup uses OpenStreetMap's own tiles. Their rules allow ordinary viewing with a visible credit, but forbid fetching ahead for offline use, and access can be withdrawn without notice. If frames go to other people, find another source. OpenFreeMap needs no key and allows products, but would probably need the MapLibre package.
+- Landmarks: the Overpass service is public and shared, so ask it rarely. OpenStreetMap often leaves out heights, so `landmarks.mjs` guesses them by kind. It doesn't know what trees or hills hide.
 
 ## Open questions
 
@@ -69,7 +70,9 @@ What makes that hard:
 
 ## Settled
 
-- 2026-12-24: Location, direction, and width are set on one map, the same for first setup and later changes. The direction comes from tapping something straight ahead. The photo only gives the location. The split and spacing stay on the main page, where their effect shows.
+- 2026-12-25: The direction and width come from three taps: straight ahead, the left edge, and the right edge. The middle of the view is halfway between the edges. Nobody has to think in degrees.
+- 2026-12-25: On the setup map, mark things that stick up with a dot in a circle, as survey maps do. Start zoomed out and let taps snap to landmarks, so the accurate choice is the easy one.
+- 2026-12-24: Location, direction, and width are set on one map, the same for first setup and later changes. The photo only gives the location. The split and spacing stay on the main page, where their effect shows.
 - 2026-12-24: Reveal planes that eyes can't see: behind trees or hills, above the clouds, below the horizon. The page's advantage is that it knows they're there. Draw them as clearly as the rest, in outline, and say what hides them.
 - 2026-12-24: At setup, tell people what to expect when it matters, such as mostly high planes passing over. Where that's so, start with mostly map.
 - 2026-12-24: When two airports are equally likely and there's no route to settle it, name neither.
@@ -120,6 +123,7 @@ Checked 2026-12-24 with ADS-B Exchange's free hourly snapshots for 2026-07-01 an
 
 ## Done
 
+- [x] 2026-12-25: Set the window up on OpenStreetMap, with landmarks marked and the width taken from the edges of the view.
 - [x] 2026-12-25: Rename the spacing option to say what it does: "Put each plane straight above its spot on the map."
 - [x] 2026-12-25: Log a slow spell at the weather service once when it starts and once when it ends, and retry less often.
 - [x] 2026-12-24: Set the direction by tapping a street map, in place of matching a photo to an aerial picture. The same map replaces the center and width boxes on the main page.

@@ -20,7 +20,7 @@ Open the address it prints. The demo uses made-up planes, seen from the Utah Sta
 
 1. Run `node plane-window.mjs` and open the address it prints on your phone, on the same network.
 2. Stand at the window and take a photo with the Camera app, then pick it on the setup page. Any photo you took there will do. In the iPhone's photo picker, tap Options and check that Location is on.
-3. Look out the window and tap what's straight ahead on the map, such as a street corner or a neighbor's house. Farther away works better. If the house marker is in the wrong place, drag it. Set how wide the view is, and save.
+3. Look out from where you usually sit or stand. On the map, tap what's straight ahead, then what's at the left edge of the view, then the right edge. A dot in a circle marks something that sticks up, such as a hill, a water tower, or a tall building. Farther things work better. If the house marker is in the wrong place, drag it. Then save.
 
 The photo gives your location, and it never leaves the phone. The ground height comes from public elevation maps. Without a photo, copy `plane-window-settings.example.json` to `plane-window-settings.json` and fill it in: `facing` is the compass direction your window looks, and `width` is how many degrees you can see across. If you're well above the ground, add `elevFt` to `home` with your height above sea level in feet.
 
@@ -46,7 +46,7 @@ Your settings file, the log (`plane-window-log.csv`), and the saved skyline (`pl
 - Routes: the [Virtual Radar Server list](https://github.com/vradarserver/standing-data) (VRS), hosted by adsb.lol, then [adsbdb](https://www.adsbdb.com), which also supplies airline names. Planes don't broadcast where they're going, and route tables go stale, so the script hides any route the plane's own movement contradicts.
 - Hills: the public [terrain tiles on AWS](https://registry.opendata.aws/terrain-tiles/), fetched once per location. They show bare ground, without trees or buildings.
 - Airports: [OurAirports](https://ourairports.com/data/), with altitude corrections from the [National Geodetic Survey](https://geodesy.noaa.gov/). They ship in `airports.json`, and `build-airports.mjs` refreshes it.
-- Street map during setup: the [US Geological Survey](https://basemap.nationalmap.gov). Your phone fetches the part around your house, so that service can tell roughly where you are.
+- Map and landmarks during setup: [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Your phone fetches the map around your house, so that service can tell roughly where you are. The script asks the [Overpass service](https://overpass-api.de) for landmarks in a rounded-off area about 14 miles across.
 - Cloud base: [aviationweather.gov](https://aviationweather.gov).
 
 Run one copy at a time. Two can trip adsb.fi's rate limit.

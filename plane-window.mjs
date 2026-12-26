@@ -24,6 +24,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { skyline, savedSkyline, groundFt, hillsBefore } from './terrain.mjs';
 import { SETUP_PAGE } from './setup.mjs';
+import { fetchLandmarks, boxAround, standouts } from './landmarks.mjs';
 
 const PORT = Number(process.env.PORT || 8765);
 const RADIUS_NM = 40;
@@ -471,6 +472,13 @@ function look(view) {
   fs.writeFileSync(SETTINGS_FILE, JSON.stringify(saved, null, 2) + '\n');
   state.planes.forEach(p => { p.off = angleDiff(p.az, settings.facing); Object.assign(p, sight(p, settings.width)); });
 }
+// Kept while the script runs, so opening the setup page again doesn't ask the service again.
+let landmarks = { box: null, found: null };
+async function landmarksFor(home) {
+  const box = boxAround(home);
+  if (landmarks.box !== box) landmarks = { box, found: await fetchLandmarks(home) };
+  return standouts(landmarks.found, home, lookAround(home).stations[0].elevFt);
+}
 const nearby = around => around.near.map(({ label, served, az }) => ({ label, served, az }));
 
 // ---------- demo ----------
@@ -522,6 +530,10 @@ const server = http.createServer(async (req, res) => {
       if (req.url === '/api/around' && home) {
         const around = lookAround(home);
         return json(200, { covered: around.stations[0].miles < 300, near: nearby(around) });
+      }
+      if (req.url === '/api/landmarks' && home) {
+        try { return json(200, await landmarksFor(home)); }
+        catch (e) { console.error('No landmarks for the setup map:', e.message); return json(502, {}); }
       }
       if (req.url === '/api/setup' && home && view) {
         // The page sends the house back even when only the direction changed. A yard is close enough to call it the same place.
