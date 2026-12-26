@@ -71,8 +71,9 @@ What makes that hard:
 
 ## Settled
 
+- 2026-12-26: Taps on the setup map stay where they land and don't snap to landmarks. A landmark is almost never dead center or right at an edge, so it's there to help people get their bearings.
 - 2026-12-25: The direction and width come from three taps: straight ahead, the left edge, and the right edge. The middle of the view is halfway between the edges. Nobody has to think in degrees.
-- 2026-12-25: On the setup map, mark things that stick up with a dot in a circle, as survey maps do. Start zoomed out and let taps snap to landmarks, so the accurate choice is the easy one.
+- 2026-12-25: On the setup map, mark things that stick up with a dot in a circle, as survey maps do. Start zoomed out, so the accurate choice is the easy one.
 - 2026-12-24: Location, direction, and width are set on one map, the same for first setup and later changes. The photo only gives the location. The split and spacing stay on the main page, where their effect shows.
 - 2026-12-24: Reveal planes that eyes can't see: behind trees or hills, above the clouds, below the horizon. The page's advantage is that it knows they're there. Draw them as clearly as the rest, in outline, and say what hides them.
 - 2026-12-24: At setup, tell people what to expect when it matters, such as mostly high planes passing over. Where that's so, start with mostly map.

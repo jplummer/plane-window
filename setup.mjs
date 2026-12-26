@@ -89,7 +89,7 @@ const STEPS=[
  ['What\u2019s at the left edge?','Stay where you are. Tap the farthest thing you can see at the left edge of the window.'],
  ['What\u2019s at the right edge?','Now the farthest thing at the right edge.'],
  ['Does this look right?','The clear part of the map is what your window sees. Drag a black dot to fix a direction. If the house is in the wrong place, drag it.']];
-const ask=n=>{step=n;$('title').textContent=STEPS[n][0];$('ask').textContent=STEPS[n][1]+(!n&&marks.length?' A dot in a circle marks something that sticks up.':'');$('again').hidden=n<3};
+const ask=n=>{step=n;$('title').textContent=STEPS[n][0];$('ask').textContent=STEPS[n][1]+(!n&&marks.length?' A dot in a circle marks something that sticks up, to help you get your bearings. Tap beside it if it\u2019s off to one side.':'');$('again').hidden=n<3};
 const note=t=>{$('note').textContent=t||''};
 const NAMES=['north','northeast','east','southeast','south','southwest','west','northwest'];
 const say=t=>{$('say').textContent=t||'';$('say').hidden=!t};
@@ -142,15 +142,14 @@ function draw(){
  $('wide').textContent=Math.round(width)+'\u00b0 wide';
  const ports=near.filter(a=>a.served&&Math.abs((a.az-facing+540)%360-180)<=width/2).map(a=>a.label);
  $('ports').textContent=!ports.length?'No airline airport this way.':(ports.length>1?ports.slice(0,-1).join(', ')+' and '+ports.at(-1)+' are':ports[0]+' is')+' this way.'}
-// Points one side of the view at a spot on the screen. A landmark close to the finger wins.
+// Points one side of the view at a spot on the screen.
 function aim(q,side){
  const h=onScreen(house);if(Math.hypot(q.x-h.x,q.y-h.y)<20)return false;
- const mark=marks.map(m=>{const p=onScreen(m);return{m,d:Math.hypot(p.x-q.x,p.y-q.y)}}).filter(o=>o.d<24).sort((a,b)=>a.d-b.d)[0]?.m;
- const p={...(mark?{x:mark.x,y:mark.y}:onMap(q)),side},old=spots,was=base;
+ const p={...onMap(q),side},old=spots,was=base;
  if(side==='mid'){base={facing:0,width};spots=[p]}else spots=[...spots.filter(s=>s.side!==side),p];
  if(!work()){spots=old;base=was;work();note(side==='mid'?'':'The '+side+' edge has to be '+side+' of straight ahead, and the whole view between 30 and 180 degrees.');draw();return false}
  const d=miles(house,p);
- note((mark?mark.name+'. ':'')+(d<.1?'That\u2019s only about '+Math.round(d*52.8)*100+' feet away. Something farther will be more accurate.':''));
+ note(d<.1?'That\u2019s only about '+Math.round(d*52.8)*100+' feet away. Something farther will be more accurate.':'');
  draw();return true}
 const set=(f,w)=>{spots=[];base={facing:(f+360)%360,width:Math.min(180,Math.max(30,w))};work();note('');draw()};
 const turn=d=>set(Math.round(facing??0)+d,width);

@@ -20,7 +20,7 @@ Open the address it prints. The demo uses made-up planes, seen from the Utah Sta
 
 1. Run `node plane-window.mjs` and open the address it prints on your phone, on the same network.
 2. Stand at the window and take a photo with the Camera app, then pick it on the setup page. Any photo you took there will do. In the iPhone's photo picker, tap Options and check that Location is on.
-3. Look out from where you usually sit or stand. On the map, tap what's straight ahead, then what's at the left edge of the view, then the right edge. A dot in a circle marks something that sticks up, such as a hill, a water tower, or a tall building. Farther things work better. If the house marker is in the wrong place, drag it. Then save.
+3. Look out from where you usually sit or stand. On the map, tap what's straight ahead, then what's at the left edge of the view, then the right edge. A dot in a circle marks something that sticks up, such as a hill, a water tower, or a tall building, to help you get your bearings. Tap where you're looking, even if that's beside the mark. Farther things work better. If the house marker is in the wrong place, drag it. Then save.
 
 The photo gives your location, and it never leaves the phone. The ground height comes from public elevation maps. Without a photo, copy `plane-window-settings.example.json` to `plane-window-settings.json` and fill it in: `facing` is the compass direction your window looks, and `width` is how many degrees you can see across. If you're well above the ground, add `elevFt` to `home` with your height above sea level in feet.
 
