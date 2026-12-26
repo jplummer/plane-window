@@ -41,6 +41,7 @@ What makes that hard:
 - [ ] Setup, next: say what to expect, and choose the starting split, from a table of how busy the sky is.
 - [ ] Check whether planes just above the horizon toward EUG are visible, or whether trees and roofs hide them. This decides whether landings or departures are the main show.
 - [ ] Compare a plane you can see with its place on the page, and adjust the window center and width if it's off.
+- [ ] See whether "Put each plane straight above its spot on the map" makes sense to people using the page.
 - [ ] Run it for a week.
 - [ ] Read the log: how many planes a day, how many were easy to spot, and how many flew over. Note whether anyone looked.
 
@@ -123,6 +124,7 @@ Checked 2026-12-24 with ADS-B Exchange's free hourly snapshots for 2026-07-01 an
 
 ## Done
 
+- [x] 2026-12-25: Count planes and crossings separately in the day's statistics.
 - [x] 2026-12-25: Set the window up on OpenStreetMap, with landmarks marked and the width taken from the edges of the view.
 - [x] 2026-12-25: Rename the spacing option to say what it does: "Put each plane straight above its spot on the map."
 - [x] 2026-12-25: Log a slow spell at the weather service once when it starts and once when it ends, and retry less often.

@@ -324,19 +324,21 @@ async function weatherLoop() { setTimeout(weatherLoop, (await pollWeather() ? 10
 let settings = { facing: base.facing ?? 270, width: base.width ?? 120 };
 const COLS = ['time', 'event', 'flight', 'registration', 'type', 'doing', 'from', 'to', 'compass_deg', 'height_deg', 'miles', 'cloud_ceiling_ft'];
 const localStamp = (d = new Date()) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 19).replace('T', ' ');
-const newTally = day => ({ day, crossed: 0, spottable: 0, overhead: 0 });
+// Counts planes, not events: one that comes back later the same day is still one plane.
+const newTally = day => ({ day, crossings: 0, crossed: new Set(), spottable: new Set(), overhead: new Set() });
 let tally = newTally(localStamp().slice(0, 10));
-const bump = ev => {
+const bump = (ev, plane) => {
   const d = localStamp().slice(0, 10);
   if (d !== tally.day) tally = newTally(d);
-  if (ev in tally) tally[ev]++;
+  if (ev === 'crossed') tally.crossings++;
+  if (['crossed', 'spottable', 'overhead'].includes(ev)) tally[ev].add(plane);
 };
 // A restart shouldn't count the planes already in the window a second time.
 const recent = new Map();   // event + registration -> time logged
 try {
   for (const l of fs.readFileSync(LOG_FILE, 'utf8').split('\n')) {
-    const [time, ev, , reg] = l.split(',');
-    if (l.startsWith(tally.day)) bump(ev);
+    const [time, ev, flight, reg] = l.split(',');
+    if (l.startsWith(tally.day)) bump(ev, reg || flight);
     if (reg) recent.set(ev + reg, new Date(time.replace(' ', 'T')).getTime());
   }
 } catch {}
@@ -349,7 +351,7 @@ function log(ev, p) {
     if (!fs.existsSync(LOG_FILE)) fs.writeFileSync(LOG_FILE, COLS.join(',') + '\n');
     fs.appendFileSync(LOG_FILE, row + '\n');
   } catch (e) { console.error('Could not write the log:', e.message); }
-  bump(ev);
+  bump(ev, p.reg || p.callsign);
 }
 
 // ---------- the main loop ----------
@@ -507,7 +509,7 @@ function demoPlanes() {
 // ---------- web server ----------
 const readBody = req => new Promise((ok, no) => { let b = ''; req.on('data', d => { b += d; if (b.length > 2000) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(b)); req.on('error', no); });
 function snapshot() {
-  return { ...state, now: Date.now(), settings, airports: AROUND.near.map(a => ({ iata: a.iata, label: a.label, served: a.served, runways: a.runways, miles: a.miles, off: angleDiff(a.az, settings.facing) })), version: PAGE_VERSION + '-' + moves, hasHills: !!hills, weather, tally, lastSeen, flyover: flyover(), demo: DEMO,
+  return { ...state, now: Date.now(), settings, airports: AROUND.near.map(a => ({ iata: a.iata, label: a.label, served: a.served, runways: a.runways, miles: a.miles, off: angleDiff(a.az, settings.facing) })), version: PAGE_VERSION + '-' + moves, hasHills: !!hills, weather, tally: { crossings: tally.crossings, crossed: tally.crossed.size, spottable: tally.spottable.size, overhead: tally.overhead.size }, lastSeen, flyover: flyover(), demo: DEMO,
     night: sunAltitude(Date.now(), HOME.lat, HOME.lon) < -4 };
 }
 const server = http.createServer(async (req, res) => {
@@ -730,7 +732,7 @@ function draw(){
    (next.phase==='arriving'?', landing '+(S.airports.filter(a=>a.served).length>1?'at '+next.at+' ':'')+'in about '+next.etaMin:', passing over in about '+next.overMin)+' min';
   const l=S.lastSeen;$('how').textContent=l?'Last: '+l.name+(l.route?', '+l.route.origin.city+' to '+l.route.destination.city:'')+', '+ago(l.at):''}
  drawMap(f);
- const t=S.tally;$('count').textContent='Today: '+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window, '+t.spottable+' easy to spot, '+t.overhead+' flew over.';
+ const t=S.tally;$('count').textContent='Today: '+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window'+(t.crossings>t.crossed?', '+t.crossings+' times in all':'')+'. '+t.spottable+(t.spottable===1?' was':' were')+' easy to spot, and '+t.overhead+' flew over.';
  const stale=S.updated&&S.now-S.updated>45000,w=$('warn');w.hidden=!(S.demo||stale||(S.error&&!S.updated));
  w.textContent=S.demo?'Demo: these planes are made up':stale?'No fresh data for '+Math.round((S.now-S.updated)/1000)+' seconds':'Can\u2019t reach the plane feeds. Trying again.';}
 const ago=t=>{const m=Math.round((S.now-t)/6e4);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' hr ago'};
