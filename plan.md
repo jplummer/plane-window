@@ -95,7 +95,7 @@ What makes that hard:
 - Positions: adsb.fi, falling back to adsb.lol. No key needed. Polled every 5 seconds with the page open, every 15 without.
 - Routes: the Virtual Radar Server list hosted by adsb.lol, then adsbdb, looked up by flight number. The first lists every leg and is kept current. adsbdb supplies airline names, but its routes are often old: on 2026-12-24 it had a usable route for 4 of 37 airline flights at EUG, against 32 with both. ADS-B doesn't broadcast origin or destination, and the table goes stale, so the script checks each route against the plane's movement.
 - Airports: `airports.json`, 929 US airports with a runway of 4,000 feet or more, built by `build-airports.mjs` from OurAirports. The altitude corrections come from the National Geodetic Survey, which gave wrong answers when asked for several at once, so the script asks one at a time.
-- Cloud base: the nearest weather report from aviationweather.gov, every 10 minutes, or a minute after a failure.
+- Cloud base: the nearest weather report from aviationweather.gov, every 10 minutes. The service has slow spells, so after a failure the script retries in 1, 2, 4, then 8 minutes and keeps the last report for two hours.
 - Some small planes may not broadcast ADS-B at all, and won't appear.
 
 ### Where it would be dull
@@ -120,6 +120,7 @@ Checked 2026-12-24 with ADS-B Exchange's free hourly snapshots for 2026-07-01 an
 
 ## Done
 
+- [x] 2026-12-25: Log a slow spell at the weather service once when it starts and once when it ends, and retry less often.
 - [x] 2026-12-24: Set the direction by tapping a street map, in place of matching a photo to an aerial picture. The same map replaces the center and width boxes on the main page.
 - [x] 2026-12-24: Set up from a photo of the view: check the wedge on an aerial photo, turn it if needed, save. Moving works the same way, without a restart.
 - [x] 2026-12-24: Draw hidden planes in full ink instead of faint grey.

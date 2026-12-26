@@ -256,8 +256,8 @@ export function sight(p, width) {
 export const hasLanded = (altitude, p) => altitude === 'ground' || (p.airportNm < 3 && p.agl < 150 && p.gs < 40);
 
 // ---------- outside data ----------
-async function getJson(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(9000), headers: { 'user-agent': 'plane-window (personal project)' } });
+async function getJson(url, wait = 9000) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(wait), headers: { 'user-agent': 'plane-window (personal project)' } });
   if (!res.ok) { const e = new Error('HTTP ' + res.status); e.status = res.status; throw e; }
   return res.json();
 }
@@ -293,12 +293,12 @@ function routeFor(cs) {
   }).catch(() => {}).finally(() => routeBusy--);
   return hit?.route ?? null;
 }
-let weather = null;
+let weather = null, weatherFails = 0;
 async function pollWeather() {
   if (DEMO) { weather = { ceiling: 4500, visMi: 10, elevFt: groundLevel(), at: Date.now() }; return true; }
   const around = AROUND;
   try {
-    const reports = await getJson('https://aviationweather.gov/api/data/metar?ids=' + AROUND.stations.map(a => a.icao).join(',') + '&format=json');
+    const reports = await getJson('https://aviationweather.gov/api/data/metar?ids=' + AROUND.stations.map(a => a.icao).join(',') + '&format=json', weatherFails ? 20000 : 9000);
     const station = AROUND.stations.find(a => reports.some(m => m.icaoId === a.icao));
     if (!station) throw new Error('no station nearby is reporting');
     if (around !== AROUND) return true;      // moved while this was loading
@@ -306,14 +306,18 @@ async function pollWeather() {
     const lids = (m.clouds || []).filter(c => ['BKN', 'OVC', 'OVX', 'VV'].includes(c.cover) && c.base != null).map(c => c.base);
     weather = { ceiling: lids.length ? Math.min(...lids) : null, visMi: parseFloat(m.visib) || 10, elevFt: station.elevFt, at: Date.now() };
   } catch (e) {
-    console.error('No weather report, trying again in a minute:', e.message);
+    // The service has slow spells. The last report stays in use for two hours, so only say when a spell starts and ends.
+    if (!weatherFails++) console.error(`No weather report (${e.message}). ${weather ? 'Using the last one and trying' : 'Trying'} again until one comes.`);
     if (weather && Date.now() - weather.at > 2 * 36e5) weather = null;
     return false;
   }
+  if (weatherFails) console.log(`Weather reports are back after ${weatherFails} failed ${weatherFails === 1 ? 'try' : 'tries'}.`);
+  weatherFails = 0;
   return true;
 }
-// Without a report the page can't tell which planes are above the clouds, so retry soon after a failure.
-async function weatherLoop() { setTimeout(weatherLoop, await pollWeather() ? 10 * 6e4 : 6e4); }
+// Every 10 minutes. Without a report the page can't tell which planes are above the clouds, so after a failure
+// it retries in 1 minute, then 2, 4, 8, and 10.
+async function weatherLoop() { setTimeout(weatherLoop, (await pollWeather() ? 10 : Math.min(10, 2 ** (weatherFails - 1))) * 6e4); }
 
 // ---------- settings and log ----------
 let settings = { facing: base.facing ?? 270, width: base.width ?? 120 };
