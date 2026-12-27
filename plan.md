@@ -72,7 +72,7 @@ What makes that hard:
 ## Settled
 
 - 2026-12-26: Four tones at most, with no see-through colors, so the design can move to a four-tone e-ink screen.
-- 2026-12-26: In the window, a plane you can't see has what hides it in front: a small hill for hills or the horizon, or a small cloud. One that's too far is dark grey. Never remove it, keep its shape readable, and keep its name clear. The map still uses outlines.
+- 2026-12-27: In the window, a plane you can't see is dark grey, one tone lighter than the rest, whatever hides it. Tapping it says why. Never remove it, and keep its name clear. The map still uses outlines. Stripes, and small hills or clouds in front of the plane, were tried and dropped.
 - 2026-12-26: Show the cloud base as solid grey starting above the map's 5-mile ring, with thin lines above the 10- and 20-mile rings. A low base brings the grey down to the horizon.
 - 2026-12-26: Draw our own aircraft. The sets found were GPL or noncommercial, which don't fit this repo's MIT license, or a few loose drawings in different styles. At equal size, bigger aircraft should look heavier, and every engine should touch the plane.
 - 2026-12-26: Draw planes in the window by their length and their straight-line distance, height included. True scale would leave most of them as specks, so size follows the square root: four times as far looks half as big.
@@ -130,6 +130,7 @@ Checked 2026-12-24 with ADS-B Exchange's free hourly snapshots for 2026-07-01 an
 
 ## Done
 
+- [x] 2026-12-27: Draw planes you can't see in dark grey, in place of the small hills and clouds in front of them.
 - [x] 2026-12-26: Cut the page to four tones, and redraw the aircraft so their weight matches their size.
 - [x] 2026-12-26: Show the cloud base in the window, and partly cover the planes you can't see.
 - [x] 2026-12-26: Draw seven kinds of aircraft instead of five, on the window and the map, adding wide-body and four-engine jets. Size them in the window by distance.

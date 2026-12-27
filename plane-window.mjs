@@ -587,10 +587,8 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .plane.new,.still .plane,.still .blip{transition:none}.plane svg{position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);transform:translate(-50%,-50%);fill:currentColor}
 .plane{--ring:max(44px,calc(var(--s) + 4px))}.plane b{position:absolute;bottom:calc(24px + var(--s)*.3);left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
 .plane b i{display:block;font-style:normal;font-weight:400;font-size:13px}
-/* What hides a plane sits in front of it: a hill or a cloud. One that's too far is grey. Its name stays clear. */
-.plane.faint .craft{fill:var(--mid)}
-.plane .cover{display:none;top:calc(50% + var(--s)*.13);width:calc(var(--s)*.5 + 14px);height:calc(var(--s)*.25 + 8px);fill:var(--paper);stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
-.plane.hilly .hill,.plane.cloudy .cloud{display:block}
+/* A plane you can't see is grey. Its name stays clear. */
+.plane.unseen .craft{fill:var(--mid)}
 /* The cloud base, seen from below. Grey is what you can't see through, as on the map. */
 #clouds{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#clouds path{fill:none;stroke:var(--ground);stroke-width:2}#clouds .lid{fill:var(--ground)}#sky .rule,.ceil{color:var(--ink)}
 .plane.on b{font-weight:700;font-size:17px;bottom:calc(26px + var(--ring)/2)}.plane.on::after{content:"";position:absolute;inset:calc(22px - var(--ring)/2);border:2px solid var(--ink);border-radius:50%}
@@ -679,8 +677,7 @@ const ICONS={
  heli:'<path d="M8 25.500q0-7 8-7h5q4 0 5.500 3.700L40 21.800V17h2v7.500l-14.500 1.300q-1.500 3.700-6.500 3.700h-5q-8 0-8-4z"/><path d="M4 14h29v1.500H4z"/><path d="M17.700 15h1.800v4h-1.800z"/><path d="M10 34h18v1.500H10zM13.500 29h1.300v5.500h-1.300zM21.500 29h1.300v5.500h-1.300z"/><path d="M38 16.500h6V18h-6z"/>'};
 const drawnSize=${drawnSize};
 const KIND={quad:'Four-engine jet',wide:'Wide-body jet',jet:'Jet',rearjet:'Small jet',turboprop:'Turboprop',light:'Small plane',heli:'Helicopter'};
-const cover=(c,d)=>'<svg class="cover '+c+'" viewBox="0 0 40 20" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="'+d+'"/></svg>';
-const icon=p=>'<svg class="craft" viewBox="0 0 48 48" aria-hidden="true"><g>'+ICONS[p.kind]+'</g></svg>'+cover('hill','M1 19L12 6l6 6 8-10 13 17z')+cover('cloud','M6 19a5 5 0 0 1 0-10 7 7 0 0 1 11-5 8 8 0 0 1 14 4 5.500 5.500 0 0 1 3 11z');
+const icon=p=>'<svg class="craft" viewBox="0 0 48 48" aria-hidden="true"><g>'+ICONS[p.kind]+'</g></svg>';
 let hills=null,hillsAsked=0;
 async function getHills(){if(hills||!S.hasHills||hillsAsked)return;hillsAsked=1;try{hills=await(await fetch('/api/hills')).json();draw()}finally{hillsAsked=0}}
 // Far ridges first, then nearer ones painted over them.
@@ -746,8 +743,8 @@ function draw(){
   const x=xOf(p.off),y=yOf(p.el);e.style.transform='translate('+x+'px,'+y+'px)';
   // The drawing points left; flip it for planes moving right, tilt it for climb and descent.
   const right=p.across>=0,tilt=p.vr>400?10:p.vr<-400?-5:0;
-  e.querySelector('g').setAttribute('transform',(right?'translate(48 0) scale(-1 1) ':'')+'rotate('+tilt+' 24 24)');e.style.setProperty('--s',Math.max(p.visible?0:32,drawnSize(p.length,p.slant))+'px');
-  const why=p.visible?'':p.hill||p.low?'hilly':p.cloud?'cloudy':'faint';for(const c of ['hilly','cloudy','faint'])e.classList.toggle(c,c===why);
+  e.querySelector('g').setAttribute('transform',(right?'translate(48 0) scale(-1 1) ':'')+'rotate('+tilt+' 24 24)');e.style.setProperty('--s',drawnSize(p.length,p.slant)+'px');
+  e.classList.toggle('unseen',!p.visible);
   e.classList.toggle('on',p.hex===f?.hex);
   const cap=caption(p),wide=Math.max(p.name.length*9,cap.length*7)+16,edge=x<wide/2?'L':x>sky.clientWidth-wide/2?'R':'';
   e.classList.toggle('edgeL',edge==='L');e.classList.toggle('edgeR',edge==='R');
