@@ -1,7 +1,7 @@
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff, bearing } from './plane-window.mjs';
+import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff, bearing, kindOf, drawnSize } from './plane-window.mjs';
 import { readPhoto, toWorld, toPlace, headingTo, spanOf } from './setup.mjs';
 import { standouts, boxAround } from './landmarks.mjs';
 
@@ -185,4 +185,18 @@ test('landmarks are the things that look tallest from the house, far enough away
 });
 test('the landmark search is for a rounded-off area', () => {
   assert.equal(boxAround({ lat: 40.7774, lon: -111.8882 }), boxAround({ lat: 40.7901, lon: -111.9122 }));
+});
+
+test('each kind of aircraft gets its own drawing', () => {
+  const kind = (t, category = 'A3') => kindOf({ t, category, flight: 'TST1' });
+  assert.deepEqual(['B744', 'A388', 'B788', 'A332', 'B738', 'A319', 'A320', 'E75L', 'CRJ9', 'BE20', 'C208'].map(t => kind(t)),
+    ['quad', 'quad', 'wide', 'wide', 'jet', 'jet', 'jet', 'jet', 'rearjet', 'turboprop', 'turboprop']);
+  assert.equal(kind('EC35', 'A7'), 'heli');
+  assert.equal(kind('C172', 'A1'), 'light');
+});
+
+test('planes are drawn smaller with distance, counting height as well as miles along the ground', () => {
+  assert.equal(drawnSize(125, 4), 2 * drawnSize(125, 16));
+  assert.ok(drawnSize(232, 20) > drawnSize(125, 20));
+  assert.ok(drawnSize(28, 500) >= 15 && drawnSize(232, 0) <= 68);
 });

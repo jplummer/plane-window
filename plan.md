@@ -71,6 +71,7 @@ What makes that hard:
 
 ## Settled
 
+- 2026-12-26: Draw planes in the window by their length and their straight-line distance, height included. True scale would leave most of them as specks, so size follows the square root: four times as far looks half as big.
 - 2026-12-26: Taps on the setup map stay where they land and don't snap to landmarks. A landmark is almost never dead center or right at an edge, so it's there to help people get their bearings.
 - 2026-12-25: The direction and width come from three taps: straight ahead, the left edge, and the right edge. The middle of the view is halfway between the edges. Nobody has to think in degrees.
 - 2026-12-25: On the setup map, mark things that stick up with a dot in a circle, as survey maps do. Start zoomed out, so the accurate choice is the easy one.
@@ -125,6 +126,7 @@ Checked 2026-12-24 with ADS-B Exchange's free hourly snapshots for 2026-07-01 an
 
 ## Done
 
+- [x] 2026-12-26: Draw seven kinds of aircraft instead of five, on the window and the map, adding wide-body and four-engine jets. Size them in the window by distance.
 - [x] 2026-12-25: Count planes and crossings separately in the day's statistics.
 - [x] 2026-12-25: Set the window up on OpenStreetMap, with landmarks marked and the width taken from the edges of the view.
 - [x] 2026-12-25: Rename the spacing option to say what it does: "Put each plane straight above its spot on the map."

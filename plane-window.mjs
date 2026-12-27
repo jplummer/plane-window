@@ -133,10 +133,26 @@ const isLight = a => a.category === 'A1' || /^(C1[0-9]{2}|P28|PA\d|SR2|DA\d|BE3)
 export function kindOf(a) {
   const t = a.t || '';
   if (a.category === 'A7' || /helicopter/i.test(TYPES[t] || a.desc || '')) return 'heli';
+  if (/^(B74|A38|A34|C17$|C5M|B52)/.test(t)) return 'quad';
+  if (/^(B7[678]|A3[035]|MD11|DC10|IL9|K35|KC)/.test(t)) return 'wide';
   if (/^(DH8|AT[4-7]|C208|PC12|PC6|BE20|BE9|B190|B350|BE30|SW[34]|TBM|C130|C30J|P46T|E120|SF34)/.test(t)) return 'turboprop';
   if (/^(CRJ|CL[36]|GL[EF5-7]|GLEX|GA[4-8]C|LJ|C25|C5[0-9]|C6[58]|C7[05]|E13|E14|E35L|E5[045]|FA|F2TH|F900|H25|PC24|BE40|HDJT|EA50|MD8|MD9|B71)/.test(t)) return 'rearjet';
   if (isLight(a)) return 'light';
   return a.category === 'A2' && !isAirline(a.flight) ? 'rearjet' : 'jet';
+}
+// About how long it is, in feet, so that big planes are drawn bigger.
+const LENGTHS = { quad: 232, wide: 200, jet: 125, rearjet: 65, turboprop: 55, light: 28, heli: 40 };
+export function lengthOf(a) {
+  const t = a.t || '';
+  if (/^(E17|E75|CRJ)/.test(t)) return 104;
+  if (/^(B39M|B739|A321|A21N|B75)/.test(t)) return 145;
+  if (/^(DH8D|AT7)/.test(t)) return 100;
+  return LENGTHS[kindOf(a)];
+}
+// How wide to draw a plane in the window, in pixels. Slant is the straight line from you to the plane, in miles.
+// Drawn truly to scale, most would be specks, so this uses the square root: four times as far looks half the size.
+export function drawnSize(length, slant) {
+  return Math.round(Math.min(68, Math.max(15, 8.5 * Math.sqrt(length / Math.max(slant, 0.1)))));
 }
 const isAirline = cs => /^[A-Z]{3}\d/.test(cs || '');
 const shortAirline = n => n.replace(/ (Air Lines|Airlines|Airways|Air)$/i, m => /^ air$/i.test(m) ? m : '');
@@ -364,7 +380,7 @@ export function describe(a) {
   if (msl == null) return null;
   const pos = { lat: a.lat, lon: a.lon };
   const gs = a.gs ?? 0, track = a.track ?? 0, vr = a.baro_rate ?? a.geom_rate ?? 0;
-  const p = { ...pos, hex: a.hex, callsign: (a.flight || '').trim(), reg: a.r || '', type: typeName(a), kind: kindOf(a), light: isLight(a) || kindOf(a) === 'heli',
+  const p = { ...pos, hex: a.hex, callsign: (a.flight || '').trim(), reg: a.r || '', type: typeName(a), kind: kindOf(a), length: lengthOf(a), light: isLight(a) || kindOf(a) === 'heli',
     big: /^A[345]$/.test(a.category || ''), msl, agl: msl - groundLevel(), gs, track, vr,
     az: bearing(HOME, pos), el: elevation(HOME, pos, msl), miles: distNm(HOME, pos) * 1.15078 };
   if (AROUND.near.some(airport => hasLanded(a.alt_baro, viewFrom(p, airport)))) return null;
@@ -383,7 +399,8 @@ export function describe(a) {
   p.off = angleDiff(p.az, settings.facing);
   p.cloud = weather?.ceiling != null && msl - weather.elevFt > weather.ceiling;
   const reach = Math.min(p.light ? 6 : a.category === 'A2' ? 12 : 22, weather?.visMi >= 10 || !weather ? 99 : weather.visMi);
-  p.far = Math.hypot(p.miles, p.agl / 5280) > reach;
+  p.slant = Math.hypot(p.miles, (msl - HOME.elevFt) / 5280);
+  p.far = p.slant > reach;
   p.hill = p.el < hillsBefore(hills, p.az, p.miles);
   Object.assign(p, sight(p, settings.width));
   p.overhead = isOverhead(p);
@@ -500,7 +517,7 @@ function demoPlanes() {
     { hex: 'd1', flight: 'TST101', r: 'N101XX', t: 'E75L', category: 'A3', alt_geom: elevFt + 1430 - 8 * A, baro_rate: -480, ...go(lat - 0.133, lon, 0, 135, A) },
     { hex: 'd2', flight: 'TST202', r: 'N202XX', t: 'A320', category: 'A3', alt_geom: elevFt + 330 + 36 * B, baro_rate: 2200, ...go(lat + 0.017, lon, 15, 210, B) },
     { hex: 'd3', flight: 'N555XX', r: 'N555XX', t: 'C172', category: 'A1', alt_geom: elevFt + 1700, baro_rate: 0, ...go(lat - 0.02, lon + 0.05, 100 + s, 95, 20) },
-    { hex: 'd4', flight: 'TST900', r: 'N900XX', t: 'B738', category: 'A3', alt_geom: 36000, baro_rate: 0, ...go(lat - 0.173, lon + 0.02, 2, 450, s % 120) },
+    { hex: 'd4', flight: 'TST900', r: 'N900XX', t: 'B744', category: 'A5', alt_geom: 36000, baro_rate: 0, ...go(lat - 0.173, lon + 0.02, 2, 450, s % 120) },
     // Comes from behind the viewpoint, passes right over, and flies on into the window.
     { hex: 'd5', flight: 'TST303', r: 'N303XX', t: 'C208', category: 'A1', alt_geom: elevFt + 3000 - 5 * C, baro_rate: -300, ...go(HOME.lat, HOME.lon + 0.066, 270, 110, C) },
   ];
@@ -566,12 +583,12 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 #marks .field{color:var(--ink);font-weight:600;transform:none;padding-left:10px}
 #marks .field::before{content:"";position:absolute;left:-6px;top:4px;border:solid transparent;border-width:0 6px 10px;border-bottom-color:var(--ink)}
 .plane{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform 5s linear;cursor:pointer}
-.plane.new,.still .plane,.still .blip{transition:none}.plane svg{width:44px;height:44px;display:block;fill:currentColor}
-.plane b{position:absolute;bottom:38px;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
+.plane.new,.still .plane,.still .blip{transition:none}.plane svg{position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);transform:translate(-50%,-50%);fill:currentColor}
+.plane{--ring:max(44px,calc(var(--s) + 4px))}.plane b{position:absolute;bottom:calc(24px + var(--s)*.3);left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
 .plane b i{display:block;font-style:normal;font-weight:400;font-size:13px}
 /* Hidden planes are what this page can show that your eyes can't, so they're outlined, never faded. */
 .plane.dim svg{fill:none;stroke:currentColor;stroke-width:2}
-.plane.on b{font-weight:700;font-size:17px;bottom:48px}.plane.on::after{content:"";position:absolute;inset:0;border:2px solid var(--ink);border-radius:50%}
+.plane.on b{font-weight:700;font-size:17px;bottom:calc(26px + var(--ring)/2)}.plane.on::after{content:"";position:absolute;inset:calc(22px - var(--ring)/2);border:2px solid var(--ink);border-radius:50%}
 .plane.edgeL b{left:24px;transform:none;text-align:left}.plane.edgeR b{left:auto;right:24px;transform:none;text-align:right}
 /* The wedge matches the window view above it; everything the window can't see is grey. */
 #map{--mid:#434b48;background:var(--ground);position:relative;flex:1 0 auto;min-height:310px;overflow:hidden}
@@ -581,7 +598,7 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 #ground .runway{stroke:var(--ink);stroke-width:2.5}#ground .airport{fill:var(--ink);font-weight:600;font-size:14px}
 #ground .minor{opacity:.55}#ground .minor .airport{font-weight:400;font-size:12px}
 .blip{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform 5s linear;cursor:pointer}
-.blip.new{transition:none}.blip svg{position:absolute;inset:9px;width:26px;height:26px;fill:currentColor}
+.blip.new{transition:none}.blip svg{overflow:visible;position:absolute;inset:9px;width:26px;height:26px;fill:currentColor}
 .blip b{position:absolute;left:38px;top:4px;text-align:left;white-space:nowrap;font-weight:500;font-size:13px;line-height:1.2}.blip.flip b{left:auto;right:38px;text-align:right}
 .blip b i{display:block;font-style:normal;font-weight:400;font-size:12px}
 .blip.dim svg{fill:none;stroke:currentColor;stroke-width:2.5}
@@ -640,19 +657,25 @@ function side(p){return Math.abs(p.off)>120?'behind you':p.off<0?'to your left':
 const toggle=hex=>{if(pick()?.hex===hex){pin=null;quiet=best()?.hex??null}else{pin=hex;quiet=null}draw()};
 // Seen from above, nose up.
 const TOPS={
- jet:'<path d="M24 2q3 3 3 9v7l18 11v4l-18-5v9l6 5v3l-9-2-9 2v-3l6-5v-9L3 33v-4l18-11v-7q0-6 3-9z"/>',
- rearjet:'<path d="M24 2q3 3 3 9v10l16 7v4l-16-3v2h4v7h-4l1 2 5 3v3l-9-2-9 2v-3l5-3 1-2h-4v-7h4v-2L5 32v-4l16-7V11q0-6 3-9z"/>',
- turboprop:'<path d="M24 4q3 3 3 8v5h6v-4h3v4h9v5l-18 2v12l7 3v4l-10-2-10 2v-4l7-3V24L3 22v-5h9v-4h3v4h6v-5q0-5 3-8z"/>',
- light:'<path d="M17 6h14v2h-5l1 7h17v6H27l-1 15h7v4H15v-4h7l-1-15H4v-6h17l1-7h-5z"/>',
- heli:'<path d="M24 12q6 0 6 8 0 6-4 9v11h4v3H18v-3h4V29q-4-3-4-9 0-8 6-8z"/><path d="M8 6l33 29-2 2L6 8zM40 6l2 2L9 37l-2-2z"/>'};
+ quad:'<path d="M24 1q3.500 3 3.500 10v5l5 3.500V16h3v5.500l4 3V21h3v5.500L46 29v4l-18.500-6v10l7 5.500V46L24 43.500 13.500 46v-3.500l7-5.500V27L2 33v-4l3.500-2.500V21h3v3.500l4-3V16h3v3.500l5-3.500v-5Q20.500 4 24 1z"/>',
+ wide:'<path d="M24 1q3.500 3 3.500 10v5.500l5.500 4V16h4.500v7.500L46 30v4l-18.500-6v9.500l7 5V46L24 43.500 13.500 46v-3.500l7-5V28L2 34v-4l8.500-6.500V16H15v4.500l5.500-4V11Q20.500 4 24 1z"/>',
+ jet:'<path d="M24 3q2.700 3 2.700 9v6l4.300 3v-4h3.500v6.300L43 29v3.500l-16.300-5V37l6 4.500v3L24 42.500 15.300 44.500v-3l6-4.500v-9.500L5 32.500V29l8.500-5.700V17H17v4l4.300-3v-6q0-6 2.700-9z"/>',
+ rearjet:'<path d="M24 2q2.500 3 2.500 9v9L42 27.500V31l-15.500-3v3H31v7.500h-4.500v1L32 43v3l-8-1.500L16 46v-3l5.500-3.500v-1H17V31h4.500v-3L6 31v-3.500L21.500 20v-9q0-6 2.500-9z"/>',
+ turboprop:'<path d="M24 5q3 3 3 8v3.500h4.500V13H29v-1.800h9.500V13H36v3.500h10V21l-19 2v12l7 2.500V41l-10-1.500L14 41v-3.500l7-2.500V23L2 21v-4.500h10V13H9.500v-1.800H19V13h-2.500v3.500H21V13q0-5 3-8z"/>',
+ light:'<path d="M16 6h16v2h-6.500l1 7H46v6.500H26.500l-1 13.500H33v4H15v-4h7.500l-1-13.500H2V15h19.500l1-7H16z"/>',
+ heli:'<path d="M24 11q6 0 6 9 0 6-4.500 9v12H31v3H17v-3h5.500V29Q18 26 18 20q0-9 6-9z"/><path d="M7 4l35 31-2 2.500L5 6.500zM41 4l2.500 2L8 37.500 5.500 35z"/>'};
 // Side views, nose to the left.
 const ICONS={
- jet:'<path d="M4 25q0-3 6-3h25l5-9h4l-1 13q-1 2-4 2H11q-7 0-7-3z"/><path d="M20 26h9l7 8h-4z"/><path d="M17 29h7v3.500h-7z"/>',
- rearjet:'<path d="M3 26q1-3 8-3h24l4-9h5l-2 12q-1 2-4 2H11q-8 0-8-2z"/><path d="M36 12h10v2H36z"/><path d="M28 19h8v4h-8z"/><path d="M21 27h7l6 5h-4z"/>',
- turboprop:'<path d="M4 26q0-3 6-3h26l4-9h4l-1 12q-1 2-4 2H11q-7 0-7-2z"/><path d="M37 12h9v2h-9z"/><path d="M15 19h13v3.500H15z"/><path d="M13 13h1.800v15H13z"/>',
- light:'<path d="M7 25q0-3 5-3l3-4h9l3 4 13 1 2-6h3v9l-22 3H11q-4 0-4-4z"/><path d="M12 15h16v2H12z"/><path d="M5 17h1.600v15H5z"/><circle cx="13" cy="33" r="2.200"/><circle cx="24" cy="33" r="2.200"/>',
- heli:'<path d="M8 26q0-8 9-8h6q5 0 6 4l13-1v-5h3v9l-16 3q-2 5-8 5h-5q-8 0-8-7z"/><path d="M4 12h30v1.800H4z"/><path d="M18 13h2v6h-2z"/><path d="M9 36h20v1.800H9z"/>'};
-const KIND={jet:'Jet',rearjet:'Small jet',turboprop:'Turboprop',light:'Small plane',heli:'Helicopter'};
+ quad:'<path d="M2 26.5q0-3 4-5l3-2.500q2-1 5-1h5q2 0 4 2.500h14L42 9h4.500L45 23q-.5 4-7 5l-8 1.500H9q-7 0-7-3z"/><path d="M19 26h10l11 8h-4z"/><path d="M14 30.500h6.500v3.500H14zM24 32h6v3.500h-6z"/>',
+ wide:'<path d="M2 26q0-3 4-4.500 2-1 6-1h25L42 9h4.500L45 22.500q-.5 4-7 5.500l-8 1.500H9q-7 0-7-3.500z"/><path d="M20 26h9l11 8.500h-4z"/><path d="M14.500 29.500q0-1 1-1h7v6h-7q-1 0-1-1z"/>',
+ jet:'<path d="M3 26.500q0-2.500 4-3.500 2-.5 5-.5h25L41.500 12H46l-1.500 11.500q-.5 3-6 4L31 29H9q-6 0-6-2.500z"/><path d="M20 26h8l9 7.500h-3.500z"/><path d="M15.500 29.500h7V33.500h-7z"/>',
+ rearjet:'<path d="M2 26.500q2-3 9-3.200h27L41 14h4l-1.500 10q-.5 3-6 3.700l-7 1.300H10q-7 0-8-2.500z"/><path d="M37 12h10v2.200H37z"/><path d="M28 18.500h9.500v4H28z"/><path d="M19 27h7l7 5h-3.500z"/>',
+ turboprop:'<path d="M4 26.500q0-3 6-4l3-.5h25l3.500-9H46l-1 11q-.5 3-6 3.700L31 29H10q-6 0-6-2.500z"/><path d="M38 11.500h9v2h-9z"/><path d="M14 17.500h14v5H14z"/><path d="M11 10.500h1.800v18H11z"/>',
+ light:'<path d="M6 25q0-3 6-3l3-5.500h9.500L28 21.500l12 1.500 2-7h3.500V26L24 29.500H11q-5 0-5-4.500z"/><path d="M11 14h17v2.500H11z"/><path d="M4 16h1.800v17H4z"/><circle cx="12" cy="34" r="2.500"/><circle cx="23" cy="34" r="2.500"/>',
+ heli:'<path d="M5 26q0-9 10-9h6q5 0 7 4.500L42 21v-6h3v11l-17 2q-2 4-8 4h-6q-9 0-9-6z"/><path d="M1 11.500h34v2H1z"/><path d="M17 13h2.500v5H17z"/><path d="M7 36h21v2H7zM12 31h1.800v6H12zM21 31h1.800v6H21z"/><path d="M39.500 14h8v1.800h-8z"/>'};
+const drawnSize=${drawnSize};
+const TOP_SCALE={quad:1.2,wide:1.1,jet:.95,rearjet:.85,turboprop:.85,light:.75,heli:.85};
+const KIND={quad:'Four-engine jet',wide:'Wide-body jet',jet:'Jet',rearjet:'Small jet',turboprop:'Turboprop',light:'Small plane',heli:'Helicopter'};
 const icon=p=>'<svg viewBox="0 0 48 48" aria-hidden="true"><g>'+ICONS[p.kind]+'</g></svg>';
 let hills=null,hillsAsked=0;
 async function getHills(){if(hills||!S.hasHills||hillsAsked)return;hillsAsked=1;try{hills=await(await fetch('/api/hills')).json();draw()}finally{hillsAsked=0}}
@@ -688,7 +711,7 @@ function drawMap(f){
   if(!e){e=blips[p.hex]=el('button',null,'blip new');e.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><g>'+TOPS[p.kind]+'</g></svg>';e.append(el('b'));e.onclick=()=>toggle(p.hex);m.append(e);setTimeout(()=>e.classList.remove('new'),60)}
   e.style.transform='translate('+x+'px,'+y+'px)';
   const turn=(p.track-S.settings.facing)*rad;
-  e.querySelector('g').setAttribute('transform','rotate('+Math.atan2(Math.sin(turn),Math.cos(turn)*flat)/rad+' 24 24)'+(p.light?' translate(6 6) scale(.75)':''));
+  e.querySelector('g').setAttribute('transform','rotate('+Math.atan2(Math.sin(turn),Math.cos(turn)*flat)/rad+' 24 24)'+' translate(24 24) scale('+TOP_SCALE[p.kind]+') translate(-24 -24)');
   // Outlined means the same as it does in the window: there, but you can't see it.
   e.classList.toggle('dim',p.inWindow&&!p.visible);e.classList.toggle('on',p.hex===f?.hex);e.classList.toggle('flip',x>w-170);
   const b=e.querySelector('b');b.textContent=p.name;
@@ -703,12 +726,14 @@ function draw(){
  getHills();drawHills();
  const f=pick(),keep={};
  const shown=S.planes.filter(p=>p.inWindow).sort((a,b)=>(b.hex===f?.hex)-(a.hex===f?.hex)||b.visible-a.visible);
+ const depth=[...shown].sort((a,b)=>b.slant-a.slant);
  for(const p of shown){keep[p.hex]=1;let e=els[p.hex];
   if(!e){e=els[p.hex]=el('button',null,'plane new');e.innerHTML=icon(p);e.append(el('b'));e.onclick=()=>toggle(p.hex);sky.append(e);setTimeout(()=>e.classList.remove('new'),60)}
+  e.style.zIndex=depth.indexOf(p)+1;   // nearer planes in front
   const x=xOf(p.off),y=yOf(p.el);e.style.transform='translate('+x+'px,'+y+'px)';
   // The drawing points left; flip it for planes moving right, tilt it for climb and descent.
   const right=p.across>=0,tilt=p.vr>400?10:p.vr<-400?-5:0;
-  e.querySelector('g').setAttribute('transform',(right?'translate(48 0) scale(-1 1) ':'')+'rotate('+tilt+' 24 24) translate(24 24) scale('+(p.light?.6:p.miles>12?.72:.95)+') translate(-24 -24)');
+  e.querySelector('g').setAttribute('transform',(right?'translate(48 0) scale(-1 1) ':'')+'rotate('+tilt+' 24 24)');e.style.setProperty('--s',drawnSize(p.length,p.slant)+'px');
   e.classList.toggle('dim',!p.visible);e.classList.toggle('on',p.hex===f?.hex);
   const cap=caption(p),wide=Math.max(p.name.length*9,cap.length*7)+16,edge=x<wide/2?'L':x>sky.clientWidth-wide/2?'R':'';
   e.classList.toggle('edgeL',edge==='L');e.classList.toggle('edgeR',edge==='R');
