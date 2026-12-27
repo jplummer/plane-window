@@ -569,12 +569,13 @@ const server = http.createServer(async (req, res) => {
 const PAGE = String.raw`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><title>Plane window</title><style>
-:root{--paper:#dfe2e0;--ground:#c3c9c6;--ink:#151918;--mid:#535b58;--line:#a9b0ad}
-.night{--paper:#101413;--ground:#222927;--ink:#d5dad7;--mid:#909995;--line:#3c4441}
+/* Four tones and no see-through colors, so it can be shown on a four-tone e-ink screen. */
+:root{--paper:#dfe2e0;--ground:#c3c9c6;--mid:#434b48;--ink:#151918}
+.night{--paper:#101413;--ground:#222927;--mid:#a0a9a5;--ink:#d5dad7}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;min-height:100dvh;position:relative}
 #sky{position:relative;flex:none;height:calc(var(--split,38)*1vh);height:calc(var(--split,38)*1dvh);min-height:150px;overflow:hidden;border-bottom:3px solid var(--ink)}
-.rule{position:absolute;left:0;right:0;border-top:1px dotted var(--line);font-size:13px;color:var(--mid);padding-left:12px}
+.rule{position:absolute;left:0;right:0;background:repeating-linear-gradient(90deg,var(--mid) 0 1px,#0000 1px 9px) 0 0/100% 1px no-repeat;font-size:13px;color:var(--mid);padding-left:12px}
 .ceil{position:absolute;right:12px;top:10px;font-size:14px;color:var(--mid)}
 #hills{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#hills path{fill:var(--paper);stroke:var(--mid);stroke-width:1.25;vector-effect:non-scaling-stroke;stroke-linejoin:round}#hills path:last-child{stroke:var(--ink);stroke-width:1.75}
 #marks{position:absolute;inset:0 0 auto;height:30px;font-size:14px;color:var(--mid);overflow:hidden}
@@ -586,21 +587,20 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .plane.new,.still .plane,.still .blip{transition:none}.plane svg{position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);transform:translate(-50%,-50%);fill:currentColor}
 .plane{--ring:max(44px,calc(var(--s) + 4px))}.plane b{position:absolute;bottom:calc(24px + var(--s)*.3);left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
 .plane b i{display:block;font-style:normal;font-weight:400;font-size:13px}
-/* What hides a plane covers part of it: slats behind hills, a cloud in front, dots for too far. Its name stays clear. */
-.plane.slats .craft{-webkit-mask:repeating-linear-gradient(90deg,#000 0 2.5px,#0000 2.5px 4px);mask:repeating-linear-gradient(90deg,#000 0 2.5px,#0000 2.5px 4px)}
-.plane.dots .craft{-webkit-mask:radial-gradient(circle,#000 1.1px,#0000 1.4px) 0 0/2.8px 2.8px;mask:radial-gradient(circle,#000 1.1px,#0000 1.4px) 0 0/2.8px 2.8px}
-.plane .puff{display:none;top:calc(50% + var(--s)*.16);width:calc(var(--s)*.5 + 16px);height:calc(var(--s)*.25 + 8px);fill:var(--paper);stroke:currentColor;stroke-width:1.5}.plane.puffed .puff{display:block}
-/* The cloud base, seen from below. Each layer adds a little grey, so the sky is heaviest overhead. */
-#clouds{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#clouds path{fill:var(--ink);fill-opacity:.06}#sky .rule,.ceil{color:var(--ink)}
+/* What hides a plane sits in front of it: a hill or a cloud. One that's too far is grey. Its name stays clear. */
+.plane.faint .craft{fill:var(--mid)}
+.plane .cover{display:none;top:calc(50% + var(--s)*.13);width:calc(var(--s)*.5 + 14px);height:calc(var(--s)*.25 + 8px);fill:var(--paper);stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
+.plane.hilly .hill,.plane.cloudy .cloud{display:block}
+/* The cloud base, seen from below. Grey is what you can't see through, as on the map. */
+#clouds{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#clouds path{fill:none;stroke:var(--ground);stroke-width:2}#clouds .lid{fill:var(--ground)}#sky .rule,.ceil{color:var(--ink)}
 .plane.on b{font-weight:700;font-size:17px;bottom:calc(26px + var(--ring)/2)}.plane.on::after{content:"";position:absolute;inset:calc(22px - var(--ring)/2);border:2px solid var(--ink);border-radius:50%}
 .plane.edgeL b{left:24px;transform:none;text-align:left}.plane.edgeR b{left:auto;right:24px;transform:none;text-align:right}
 /* The wedge matches the window view above it; everything the window can't see is grey. */
-#map{--mid:#434b48;background:var(--ground);position:relative;flex:1 0 auto;min-height:310px;overflow:hidden}
+#map{background:var(--ground);position:relative;flex:1 0 auto;min-height:310px;overflow:hidden}
 #ground{position:absolute;inset:0;width:100%;height:100%;font-size:13px;fill:var(--mid)}
-.night #map{--mid:#a0a9a5}
-#ground .view{fill:var(--paper)}#ground .ring{fill:none;stroke:var(--mid);stroke-opacity:.45;stroke-dasharray:2 4}
+#ground .view{fill:var(--paper)}#ground .ring{fill:none;stroke:var(--mid);stroke-dasharray:1 5}
 #ground .runway{stroke:var(--ink);stroke-width:2.5}#ground .airport{fill:var(--ink);font-weight:600;font-size:14px}
-#ground .minor{opacity:.55}#ground .minor .airport{font-weight:400;font-size:12px}
+#ground .minor .runway{stroke:var(--mid)}#ground .minor .airport{fill:var(--mid);font-weight:400;font-size:12px}
 .blip{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform 5s linear;cursor:pointer}
 .blip.new{transition:none}.blip svg{overflow:visible;position:absolute;inset:9px;width:26px;height:26px;fill:currentColor}
 .blip b{position:absolute;left:38px;top:4px;text-align:left;white-space:nowrap;font-weight:500;font-size:13px;line-height:1.2}.blip.flip b{left:auto;right:38px;text-align:right}
@@ -615,8 +615,8 @@ a.act{display:flex;align-items:center;text-decoration:none;font:inherit;font-siz
 a.act:active{background:var(--ink);color:var(--paper)}
 button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 /* Lies over the bottom of the map, which shows through. */
-footer{--mid:#434b48;position:absolute;left:0;right:0;bottom:0;z-index:3;pointer-events:none;padding:4px 24px 14px;font-size:14px;color:var(--mid);display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
-.night footer{--mid:#a0a9a5}footer a,footer details{pointer-events:auto}footer a{color:inherit}#facts{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:flex-end;text-align:right}summary{cursor:pointer;padding:6px 0}
+footer{position:absolute;left:0;right:0;bottom:0;z-index:3;pointer-events:none;padding:4px 24px 14px;font-size:14px;color:var(--mid);display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
+footer a,footer details{pointer-events:auto}footer a{color:inherit}#facts{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:flex-end;text-align:right}summary{cursor:pointer;padding:6px 0}
 /* Opens over the map, so the view being adjusted keeps its size. */
 details form a{color:inherit}details form{position:absolute;z-index:3;left:12px;bottom:100%;max-width:min(560px,calc(100vw - 24px));background:var(--paper);border:1.5px solid var(--ink);border-radius:4px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px 16px;font-size:16px;color:var(--ink)}
 input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;color:inherit;border:1.5px solid var(--ink);border-radius:4px;margin-left:6px}
@@ -661,26 +661,26 @@ function side(p){return Math.abs(p.off)>120?'behind you':p.off<0?'to your left':
 const toggle=hex=>{if(pick()?.hex===hex){pin=null;quiet=best()?.hex??null}else{pin=hex;quiet=null}draw()};
 // Seen from above, nose up.
 const TOPS={
- quad:'<path d="M24 1q3.500 3 3.500 10v5l5 3.500V16h3v5.500l4 3V21h3v5.500L46 29v4l-18.500-6v10l7 5.500V46L24 43.500 13.500 46v-3.500l7-5.500V27L2 33v-4l3.500-2.500V21h3v3.500l4-3V16h3v3.500l5-3.500v-5Q20.500 4 24 1z"/>',
- wide:'<path d="M24 1q3.500 3 3.500 10v5.500l5.500 4V16h4.500v7.500L46 30v4l-18.500-6v9.500l7 5V46L24 43.500 13.500 46v-3.500l7-5V28L2 34v-4l8.500-6.500V16H15v4.500l5.500-4V11Q20.500 4 24 1z"/>',
- jet:'<path d="M24 3q2.700 3 2.700 9v6l4.300 3v-4h3.500v6.300L43 29v3.500l-16.300-5V37l6 4.500v3L24 42.500 15.300 44.500v-3l6-4.500v-9.500L5 32.500V29l8.500-5.700V17H17v4l4.300-3v-6q0-6 2.700-9z"/>',
- rearjet:'<path d="M24 2q2.500 3 2.500 9v9L42 27.500V31l-15.500-3v3H31v7.500h-4.500v1L32 43v3l-8-1.500L16 46v-3l5.500-3.500v-1H17V31h4.500v-3L6 31v-3.500L21.500 20v-9q0-6 2.500-9z"/>',
- turboprop:'<path d="M24 5q3 3 3 8v3.500h4.500V13H29v-1.800h9.500V13H36v3.500h10V21l-19 2v12l7 2.500V41l-10-1.500L14 41v-3.500l7-2.500V23L2 21v-4.500h10V13H9.500v-1.800H19V13h-2.500v3.500H21V13q0-5 3-8z"/>',
- light:'<path d="M16 6h16v2h-6.500l1 7H46v6.500H26.500l-1 13.500H33v4H15v-4h7.500l-1-13.500H2V15h19.500l1-7H16z"/>',
- heli:'<path d="M24 11q6 0 6 9 0 6-4.500 9v12H31v3H17v-3h5.500V29Q18 26 18 20q0-9 6-9z"/><path d="M7 4l35 31-2 2.500L5 6.500zM41 4l2.500 2L8 37.500 5.500 35z"/>'};
+ quad:'<path d="M24 0q4 3 4 10v5l5 3.500V14.500h3.500v6.300l3.500 2.400V20h3.500v5.700L48 29v4.500L28 27.500v9.500l7.500 5.500V46.500L24 44 12.500 46.500v-4L20 37V27.500L0 33.500V29l4.500-3.300V20H8v3.200l3.500-2.400v-6.300H15v4l5-3.500v-5Q20 3 24 0z"/>',
+ wide:'<path d="M24 1q3.700 3 3.700 10v5l5.300 4V15.500h4.500V23.200L46.500 30v4l-18.800-6v9.500l7 5V46L24 43.500 13.300 46v-3.500l7-5V28L1.500 34v-4L10.500 23.200V15.500H15V20l5.300-4v-5Q20.300 4 24 1z"/>',
+ jet:'<path d="M24 4q2.600 3 2.600 9v5.500l4.200 3V17.500H34v6.200L42.500 29v3.300L26.600 27.500V37l5.700 4.300v2.900L24 42.300 15.700 44.200v-2.900L21.400 37V27.500L5.500 32.300V29L14 23.700V17.500h3.200v4l4.200-3V13q0-6 2.600-9z"/>',
+ rearjet:'<path d="M24 6q2.200 3 2.200 8v8L39 28v3L26.200 28.500V31h3.600v6h-3.600v1.500L31 41.500V44L24 42.700 17 44v-2.500l4.800-3V37h-3.600v-6h3.600v-2.500L9 31v-3L21.800 22v-8q0-5 2.200-8z"/>',
+ turboprop:'<path d="M24 7q2.500 2.500 2.500 7v4h4v-3H28v-1.500h8V15h-2.500v3H42v3.500l-15.500 1.700V34l6 2.200v3L24 38l-8.500 1.200v-3l6-2.200V23.200L6 21.500V18h8.500v-3H12v-1.500h8V15h-2.500v3h4v-4q0-4.500 2.500-7z"/>',
+ light:'<path d="M18.500 10h11v1.500h-4.300l.8 6H40v4H25.800L25 33.500h5v2.700H18v-2.700h5L22.200 21.500H8v-4h14l.8-6h-4.300z"/>',
+ heli:'<path d="M24 13q4.500 0 4.500 7 0 5-3.200 7v10.500H29V40h-9v-2.500h2.700V27q-3.200-2-3.200-7 0-7 4.500-7z"/><path d="M10 7l29 26-1.300 1.500L8.700 8.500zM38 7l1.300 1.500L10.300 34.500 9 33z"/>'};
 // Side views, nose to the left.
 const ICONS={
- quad:'<path d="M2 26.5q0-3 4-5l3-2.500q2-1 5-1h5q2 0 4 2.500h14L42 9h4.500L45 23q-.5 4-7 5l-8 1.500H9q-7 0-7-3z"/><path d="M19 26h10l11 8h-4z"/><path d="M14 30.500h6.500v3.500H14zM24 32h6v3.500h-6z"/>',
- wide:'<path d="M2 26q0-3 4-4.500 2-1 6-1h25L42 9h4.500L45 22.500q-.5 4-7 5.500l-8 1.500H9q-7 0-7-3.500z"/><path d="M20 26h9l11 8.500h-4z"/><path d="M14.500 29.500q0-1 1-1h7v6h-7q-1 0-1-1z"/>',
- jet:'<path d="M3 26.500q0-2.500 4-3.500 2-.5 5-.5h25L41.500 12H46l-1.500 11.500q-.5 3-6 4L31 29H9q-6 0-6-2.500z"/><path d="M20 26h8l9 7.500h-3.500z"/><path d="M15.500 29.500h7V33.500h-7z"/>',
- rearjet:'<path d="M2 26.500q2-3 9-3.200h27L41 14h4l-1.500 10q-.5 3-6 3.700l-7 1.300H10q-7 0-8-2.500z"/><path d="M37 12h10v2.200H37z"/><path d="M28 18.500h9.500v4H28z"/><path d="M19 27h7l7 5h-3.500z"/>',
- turboprop:'<path d="M4 26.500q0-3 6-4l3-.5h25l3.500-9H46l-1 11q-.5 3-6 3.700L31 29H10q-6 0-6-2.500z"/><path d="M38 11.500h9v2h-9z"/><path d="M14 17.500h14v5H14z"/><path d="M11 10.500h1.800v18H11z"/>',
- light:'<path d="M6 25q0-3 6-3l3-5.500h9.500L28 21.500l12 1.500 2-7h3.500V26L24 29.500H11q-5 0-5-4.500z"/><path d="M11 14h17v2.500H11z"/><path d="M4 16h1.800v17H4z"/><circle cx="12" cy="34" r="2.500"/><circle cx="23" cy="34" r="2.500"/>',
- heli:'<path d="M5 26q0-9 10-9h6q5 0 7 4.500L42 21v-6h3v11l-17 2q-2 4-8 4h-6q-9 0-9-6z"/><path d="M1 11.500h34v2H1z"/><path d="M17 13h2.500v5H17z"/><path d="M7 36h21v2H7zM12 31h1.800v6H12zM21 31h1.800v6H21z"/><path d="M39.500 14h8v1.800h-8z"/>'};
+ quad:'<path d="M1 26q0-3.500 4-6l3-3q2-1.500 5-1.500h5q3 0 5 2.500h13L41.500 7H47L45.500 22.500q-.5 4.500-7 6L31 30.500H9q-8 0-8-4.500z"/><path d="M18 27h12l12 8.500h-5z"/><path d="M12 28h8v6h-7q-1 0-1-1zM23 29.500h7.500V36H24q-1 0-1-1z"/>',
+ wide:'<path d="M1.500 25.500q0-3 4-4.800 2-1.200 6-1.200h24.500L41.500 8H46.500L45 22.500q-.5 4.500-7 6L30 30H9q-7.500 0-7.500-4.500z"/><path d="M19 27h10l12 8.500h-4.500z"/><path d="M14 28h9v7h-8q-1 0-1-1z"/>',
+ jet:'<path d="M3 26q0-2.500 4-3.500 2-.5 5-.5h24.500L41.500 12H46l-1.500 11q-.5 3.500-6 4.500L31 29H9q-6 0-6-3z"/><path d="M20 26h8l10 8h-3.800z"/><path d="M15 27.500h7.500V33H16q-1 0-1-1z"/>',
+ rearjet:'<path d="M4 26.500q2-2.700 9-2.700h24.500L41 15h3.500l-1.500 9q-.5 2.800-6 3.500l-7 1H12q-7 0-8-2z"/><path d="M37.500 13.500H46.500v2H37.500z"/><path d="M29 19.800h8V24.500h-8z"/><path d="M20 27h6.500l7 5h-3.200z"/>',
+ turboprop:'<path d="M5 26.500q0-2.600 6-3.500l3-.5h23.500L41 14h3.500l-1 10q-.5 2.800-6 3.500L31 29H11q-6 0-6-2.500z"/><path d="M37.500 12.500h8.500v2h-8.500z"/><path d="M15 18.500h14v2.500H26v3h-9v-3h-2z"/><path d="M11 21h7v3.500h-7z"/><path d="M10.200 13.500h1.500v17h-1.500z"/>',
+ light:'<path d="M9 25.500q0-2 4.500-2.300l2.500-4h7.500l3 4 11.500.3 1.800-5h2.700v7L25 28.500H13q-4 0-4-3z"/><path d="M14 17.700h13v1.700H14z"/><path d="M7.700 19h1.300v13H7.700zM9 25h2v1.500H9z"/><path d="M14 28l-1.500 4 1 .4L15.200 28zM21 28l1 4 1-.3L22.300 28z"/><circle cx="13" cy="32.500" r="1.700"/><circle cx="22.500" cy="32.500" r="1.700"/>',
+ heli:'<path d="M8 25.500q0-7 8-7h5q4 0 5.500 3.700L40 21.800V17h2v7.500l-14.500 1.300q-1.500 3.700-6.500 3.700h-5q-8 0-8-4z"/><path d="M4 14h29v1.500H4z"/><path d="M17.700 15h1.800v4h-1.800z"/><path d="M10 34h18v1.500H10zM13.500 29h1.300v5.500h-1.300zM21.500 29h1.300v5.500h-1.300z"/><path d="M38 16.500h6V18h-6z"/>'};
 const drawnSize=${drawnSize};
-const TOP_SCALE={quad:1.2,wide:1.1,jet:.95,rearjet:.85,turboprop:.85,light:.75,heli:.85};
 const KIND={quad:'Four-engine jet',wide:'Wide-body jet',jet:'Jet',rearjet:'Small jet',turboprop:'Turboprop',light:'Small plane',heli:'Helicopter'};
-const icon=p=>'<svg class="craft" viewBox="0 0 48 48" aria-hidden="true"><g>'+ICONS[p.kind]+'</g></svg><svg class="puff" viewBox="0 0 40 20" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M6 19a5 5 0 0 1 0-10 7 7 0 0 1 11-5 8 8 0 0 1 14 4 5.500 5.500 0 0 1 3 11z"/></svg>';
+const cover=(c,d)=>'<svg class="cover '+c+'" viewBox="0 0 40 20" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="'+d+'"/></svg>';
+const icon=p=>'<svg class="craft" viewBox="0 0 48 48" aria-hidden="true"><g>'+ICONS[p.kind]+'</g></svg>'+cover('hill','M1 19L12 6l6 6 8-10 13 17z')+cover('cloud','M6 19a5 5 0 0 1 0-10 7 7 0 0 1 11-5 8 8 0 0 1 14 4 5.500 5.500 0 0 1 3 11z');
 let hills=null,hillsAsked=0;
 async function getHills(){if(hills||!S.hasHills||hillsAsked)return;hillsAsked=1;try{hills=await(await fetch('/api/hills')).json();draw()}finally{hillsAsked=0}}
 // Far ridges first, then nearer ones painted over them.
@@ -690,14 +690,14 @@ function drawHills(){sky.querySelector('#hills')?.remove();if(!hills)return;
   for(let o=-w/2-hills.step;o<=w/2+hills.step;o+=hills.step){const az=(S.settings.facing+o+720)%360,e=band[Math.round(az/hills.step)%band.length];d+='L'+xOf(o).toFixed(1)+' '+yOf(e).toFixed(1)}
   const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d+'L'+(sky.clientWidth+4)+' '+(h+6)+'Z');s.append(p)}
  sky.querySelector('.plane')?sky.insertBefore(s,sky.querySelector('.plane')):sky.append(s)}
-// The cloud base, drawn above each of the map's distance rings. A low one fills the sky and comes down to the horizon.
-// Lumps shrink with distance, as real ones seem to.
+// The cloud base. Solid grey starts above the map's 5-mile ring, and lines mark it above the 10- and 20-mile rings.
+// A low base brings the grey down to the horizon. Lumps shrink with distance, as real ones seem to.
 function drawClouds(){sky.querySelector('#clouds')?.remove();const lid=S.weather?.lid;if(lid==null||lid<=0)return;
  const w=sky.clientWidth;let g='';
- for(const mi of [2,5,10,20,40]){const up=Math.atan2(lid/5280,mi)*180/Math.PI;if(up>=MAXEL)continue;
-  const y=yOf(up),step=Math.max(14,190/Math.sqrt(mi)),n=Math.ceil(w/step)+1;let d='M-9 -9V'+y;
+ for(const mi of [5,10,20]){const up=Math.atan2(lid/5280,mi)*180/Math.PI;if(up>=MAXEL)continue;
+  const y=yOf(up),step=Math.max(14,190/Math.sqrt(mi)),n=Math.ceil(w/step)+1;let d=mi===5?'M-9 -9V'+y:'M-9 '+y;
   for(let i=0,x=-9;i<n;i++){const l=step*(.75+.5*Math.abs(Math.sin(i*2.3+mi)));x+=l;d+='a'+l/2+' '+l*.13+' 0 0 0 '+l+' 0';if(x>w+9)break}
-  g+='<path d="'+d+'V-9Z"/>'}
+  g+=mi===5?'<path class="lid" d="'+d+'V-9Z"/>':'<path d="'+d+'"/>'}
  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.id='clouds';s.setAttribute('aria-hidden','true');s.innerHTML=g;sky.prepend(s)}
 // The map. The house sits where lines from it, along the edges of the view, meet the bottom corners of the window above.
 function drawMap(f){
@@ -724,7 +724,7 @@ function drawMap(f){
   if(!e){e=blips[p.hex]=el('button',null,'blip new');e.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><g>'+TOPS[p.kind]+'</g></svg>';e.append(el('b'));e.onclick=()=>toggle(p.hex);m.append(e);setTimeout(()=>e.classList.remove('new'),60)}
   e.style.transform='translate('+x+'px,'+y+'px)';
   const turn=(p.track-S.settings.facing)*rad;
-  e.querySelector('g').setAttribute('transform','rotate('+Math.atan2(Math.sin(turn),Math.cos(turn)*flat)/rad+' 24 24)'+' translate(24 24) scale('+TOP_SCALE[p.kind]+') translate(-24 -24)');
+  e.querySelector('g').setAttribute('transform','rotate('+Math.atan2(Math.sin(turn),Math.cos(turn)*flat)/rad+' 24 24)');
   // Outlined means it's the way the window looks, but you can't see it.
   e.classList.toggle('dim',p.inWindow&&!p.visible);e.classList.toggle('on',p.hex===f?.hex);e.classList.toggle('flip',x>w-170);
   const b=e.querySelector('b');b.textContent=p.name;
@@ -746,8 +746,8 @@ function draw(){
   const x=xOf(p.off),y=yOf(p.el);e.style.transform='translate('+x+'px,'+y+'px)';
   // The drawing points left; flip it for planes moving right, tilt it for climb and descent.
   const right=p.across>=0,tilt=p.vr>400?10:p.vr<-400?-5:0;
-  e.querySelector('g').setAttribute('transform',(right?'translate(48 0) scale(-1 1) ':'')+'rotate('+tilt+' 24 24)');e.style.setProperty('--s',Math.max(p.visible?0:26,drawnSize(p.length,p.slant))+'px');
-  const why=p.visible?'':p.hill||p.low?'slats':p.cloud?'puffed':'dots';for(const c of ['slats','puffed','dots'])e.classList.toggle(c,c===why);
+  e.querySelector('g').setAttribute('transform',(right?'translate(48 0) scale(-1 1) ':'')+'rotate('+tilt+' 24 24)');e.style.setProperty('--s',Math.max(p.visible?0:32,drawnSize(p.length,p.slant))+'px');
+  const why=p.visible?'':p.hill||p.low?'hilly':p.cloud?'cloudy':'faint';for(const c of ['hilly','cloudy','faint'])e.classList.toggle(c,c===why);
   e.classList.toggle('on',p.hex===f?.hex);
   const cap=caption(p),wide=Math.max(p.name.length*9,cap.length*7)+16,edge=x<wide/2?'L':x>sky.clientWidth-wide/2?'R':'';
   e.classList.toggle('edgeL',edge==='L');e.classList.toggle('edgeR',edge==='R');
