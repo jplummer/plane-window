@@ -526,7 +526,7 @@ function demoPlanes() {
 // ---------- web server ----------
 const readBody = req => new Promise((ok, no) => { let b = ''; req.on('data', d => { b += d; if (b.length > 2000) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(b)); req.on('error', no); });
 function snapshot() {
-  return { ...state, now: Date.now(), settings, airports: AROUND.near.map(a => ({ iata: a.iata, label: a.label, served: a.served, runways: a.runways, miles: a.miles, off: angleDiff(a.az, settings.facing) })), version: PAGE_VERSION + '-' + moves, hasHills: !!hills, weather, tally: { crossings: tally.crossings, crossed: tally.crossed.size, spottable: tally.spottable.size, overhead: tally.overhead.size }, lastSeen, flyover: flyover(), demo: DEMO,
+  return { ...state, now: Date.now(), settings, airports: AROUND.near.map(a => ({ iata: a.iata, label: a.label, served: a.served, runways: a.runways, miles: a.miles, off: angleDiff(a.az, settings.facing) })), version: PAGE_VERSION + '-' + moves, hasHills: !!hills, weather: weather && { ...weather, lid: weather.ceiling == null ? null : weather.ceiling + weather.elevFt - HOME.elevFt }, tally: { crossings: tally.crossings, crossed: tally.crossed.size, spottable: tally.spottable.size, overhead: tally.overhead.size }, lastSeen, flyover: flyover(), demo: DEMO,
     night: sunAltitude(Date.now(), HOME.lat, HOME.lon) < -4 };
 }
 const server = http.createServer(async (req, res) => {
@@ -586,8 +586,12 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .plane.new,.still .plane,.still .blip{transition:none}.plane svg{position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);transform:translate(-50%,-50%);fill:currentColor}
 .plane{--ring:max(44px,calc(var(--s) + 4px))}.plane b{position:absolute;bottom:calc(24px + var(--s)*.3);left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
 .plane b i{display:block;font-style:normal;font-weight:400;font-size:13px}
-/* Hidden planes are what this page can show that your eyes can't, so they're outlined, never faded. */
-.plane.dim svg{fill:none;stroke:currentColor;stroke-width:2}
+/* What hides a plane covers part of it: slats behind hills, a cloud in front, dots for too far. Its name stays clear. */
+.plane.slats .craft{-webkit-mask:repeating-linear-gradient(90deg,#000 0 2.5px,#0000 2.5px 4px);mask:repeating-linear-gradient(90deg,#000 0 2.5px,#0000 2.5px 4px)}
+.plane.dots .craft{-webkit-mask:radial-gradient(circle,#000 1.1px,#0000 1.4px) 0 0/2.8px 2.8px;mask:radial-gradient(circle,#000 1.1px,#0000 1.4px) 0 0/2.8px 2.8px}
+.plane .puff{display:none;top:calc(50% + var(--s)*.16);width:calc(var(--s)*.5 + 16px);height:calc(var(--s)*.25 + 8px);fill:var(--paper);stroke:currentColor;stroke-width:1.5}.plane.puffed .puff{display:block}
+/* The cloud base, seen from below. Each layer adds a little grey, so the sky is heaviest overhead. */
+#clouds{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#clouds path{fill:var(--ink);fill-opacity:.06}#sky .rule,.ceil{color:var(--ink)}
 .plane.on b{font-weight:700;font-size:17px;bottom:calc(26px + var(--ring)/2)}.plane.on::after{content:"";position:absolute;inset:calc(22px - var(--ring)/2);border:2px solid var(--ink);border-radius:50%}
 .plane.edgeL b{left:24px;transform:none;text-align:left}.plane.edgeR b{left:auto;right:24px;transform:none;text-align:right}
 /* The wedge matches the window view above it; everything the window can't see is grey. */
@@ -676,7 +680,7 @@ const ICONS={
 const drawnSize=${drawnSize};
 const TOP_SCALE={quad:1.2,wide:1.1,jet:.95,rearjet:.85,turboprop:.85,light:.75,heli:.85};
 const KIND={quad:'Four-engine jet',wide:'Wide-body jet',jet:'Jet',rearjet:'Small jet',turboprop:'Turboprop',light:'Small plane',heli:'Helicopter'};
-const icon=p=>'<svg viewBox="0 0 48 48" aria-hidden="true"><g>'+ICONS[p.kind]+'</g></svg>';
+const icon=p=>'<svg class="craft" viewBox="0 0 48 48" aria-hidden="true"><g>'+ICONS[p.kind]+'</g></svg><svg class="puff" viewBox="0 0 40 20" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M6 19a5 5 0 0 1 0-10 7 7 0 0 1 11-5 8 8 0 0 1 14 4 5.500 5.500 0 0 1 3 11z"/></svg>';
 let hills=null,hillsAsked=0;
 async function getHills(){if(hills||!S.hasHills||hillsAsked)return;hillsAsked=1;try{hills=await(await fetch('/api/hills')).json();draw()}finally{hillsAsked=0}}
 // Far ridges first, then nearer ones painted over them.
@@ -686,6 +690,15 @@ function drawHills(){sky.querySelector('#hills')?.remove();if(!hills)return;
   for(let o=-w/2-hills.step;o<=w/2+hills.step;o+=hills.step){const az=(S.settings.facing+o+720)%360,e=band[Math.round(az/hills.step)%band.length];d+='L'+xOf(o).toFixed(1)+' '+yOf(e).toFixed(1)}
   const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d+'L'+(sky.clientWidth+4)+' '+(h+6)+'Z');s.append(p)}
  sky.querySelector('.plane')?sky.insertBefore(s,sky.querySelector('.plane')):sky.append(s)}
+// The cloud base, drawn above each of the map's distance rings. A low one fills the sky and comes down to the horizon.
+// Lumps shrink with distance, as real ones seem to.
+function drawClouds(){sky.querySelector('#clouds')?.remove();const lid=S.weather?.lid;if(lid==null||lid<=0)return;
+ const w=sky.clientWidth;let g='';
+ for(const mi of [2,5,10,20,40]){const up=Math.atan2(lid/5280,mi)*180/Math.PI;if(up>=MAXEL)continue;
+  const y=yOf(up),step=Math.max(14,190/Math.sqrt(mi)),n=Math.ceil(w/step)+1;let d='M-9 -9V'+y;
+  for(let i=0,x=-9;i<n;i++){const l=step*(.75+.5*Math.abs(Math.sin(i*2.3+mi)));x+=l;d+='a'+l/2+' '+l*.13+' 0 0 0 '+l+' 0';if(x>w+9)break}
+  g+='<path d="'+d+'V-9Z"/>'}
+ const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.id='clouds';s.setAttribute('aria-hidden','true');s.innerHTML=g;sky.prepend(s)}
 // The map. The house sits where lines from it, along the edges of the view, meet the bottom corners of the window above.
 function drawMap(f){
  const m=$('map'),w=m.clientWidth,h=m.clientHeight,rad=Math.PI/180,half=S.settings.width/2*rad;
@@ -712,7 +725,7 @@ function drawMap(f){
   e.style.transform='translate('+x+'px,'+y+'px)';
   const turn=(p.track-S.settings.facing)*rad;
   e.querySelector('g').setAttribute('transform','rotate('+Math.atan2(Math.sin(turn),Math.cos(turn)*flat)/rad+' 24 24)'+' translate(24 24) scale('+TOP_SCALE[p.kind]+') translate(-24 -24)');
-  // Outlined means the same as it does in the window: there, but you can't see it.
+  // Outlined means it's the way the window looks, but you can't see it.
   e.classList.toggle('dim',p.inWindow&&!p.visible);e.classList.toggle('on',p.hex===f?.hex);e.classList.toggle('flip',x>w-170);
   const b=e.querySelector('b');b.textContent=p.name;
   for(const line of [caption(p),num(ft(p.agl))+' ft'+(p.vr>300?' \u2191':p.vr<-300?' \u2193':'')])if(line)b.append(el('i',line));
@@ -723,7 +736,7 @@ function draw(){
  sky.querySelectorAll('.rule,.ceil').forEach(e=>e.remove());
  for(const d of [5,15,30]){const r=el('div',d+'\u00b0 up','rule');r.style.top=yOf(d)+'px';sky.prepend(r)}
  if(S.weather)sky.prepend(el('div',S.weather.ceiling!=null?'Cloud base '+num(S.weather.ceiling)+' ft':'No cloud ceiling','ceil'));
- getHills();drawHills();
+ getHills();drawHills();drawClouds();
  const f=pick(),keep={};
  const shown=S.planes.filter(p=>p.inWindow).sort((a,b)=>(b.hex===f?.hex)-(a.hex===f?.hex)||b.visible-a.visible);
  const depth=[...shown].sort((a,b)=>b.slant-a.slant);
@@ -733,8 +746,9 @@ function draw(){
   const x=xOf(p.off),y=yOf(p.el);e.style.transform='translate('+x+'px,'+y+'px)';
   // The drawing points left; flip it for planes moving right, tilt it for climb and descent.
   const right=p.across>=0,tilt=p.vr>400?10:p.vr<-400?-5:0;
-  e.querySelector('g').setAttribute('transform',(right?'translate(48 0) scale(-1 1) ':'')+'rotate('+tilt+' 24 24)');e.style.setProperty('--s',drawnSize(p.length,p.slant)+'px');
-  e.classList.toggle('dim',!p.visible);e.classList.toggle('on',p.hex===f?.hex);
+  e.querySelector('g').setAttribute('transform',(right?'translate(48 0) scale(-1 1) ':'')+'rotate('+tilt+' 24 24)');e.style.setProperty('--s',Math.max(p.visible?0:26,drawnSize(p.length,p.slant))+'px');
+  const why=p.visible?'':p.hill||p.low?'slats':p.cloud?'puffed':'dots';for(const c of ['slats','puffed','dots'])e.classList.toggle(c,c===why);
+  e.classList.toggle('on',p.hex===f?.hex);
   const cap=caption(p),wide=Math.max(p.name.length*9,cap.length*7)+16,edge=x<wide/2?'L':x>sky.clientWidth-wide/2?'R':'';
   e.classList.toggle('edgeL',edge==='L');e.classList.toggle('edgeR',edge==='R');
   const b=e.querySelector('b');b.textContent=p.name;if(cap)b.append(el('i',cap));

@@ -30,7 +30,7 @@ What makes that hard:
 - Trees and buildings shape what a person sees more than hills do, and we have no data on them. So "turn the wedge until it matches your view" is a hard thing to ask. Tapping something straight ahead on a street map is easier, and setup now works that way.
 - A photo of the view could show the trees and roofs. It can supply the location too. Tested 2026-12-24 on Jon's iPhone, on a plain HTTP page: a photo picked from the library kept its location and direction. A photo taken through the page kept neither. The direction was about 100° off for a landscape photo, so setup ignores it. So ask for a photo taken with the Camera app, and have an address as the fallback, since location can be switched off in the photo picker.
 - Looking up a location from nearby Wi-Fi networks is possible, but free coverage is patchy, and it sends the network list to someone else.
-- E-ink is slow and has few greys. Planes can't glide, and there may be nothing to tap.
+- E-ink is slow and has few greys, and the clouds in the window now use five. Planes can't glide, and there may be nothing to tap.
 - Much later, the frame will need to update itself over Wi-Fi. The settings have to survive that, so keep them apart from the code.
 - The home location stays private. The plane feeds never receive it, and setup shouldn't change that.
 
@@ -71,12 +71,14 @@ What makes that hard:
 
 ## Settled
 
+- 2026-12-26: In the window, cover part of a hidden plane with what hides it: slats for hills or the horizon, a cloud for clouds, dots for too far. Never remove it, and keep its name clear. The map still uses outlines. This replaces the outlines in the window.
+- 2026-12-26: Show the cloud base as layers of grey, one above each distance ring on the map. A low base fills the sky and a high one leaves it open.
 - 2026-12-26: Draw planes in the window by their length and their straight-line distance, height included. True scale would leave most of them as specks, so size follows the square root: four times as far looks half as big.
 - 2026-12-26: Taps on the setup map stay where they land and don't snap to landmarks. A landmark is almost never dead center or right at an edge, so it's there to help people get their bearings.
 - 2026-12-25: The direction and width come from three taps: straight ahead, the left edge, and the right edge. The middle of the view is halfway between the edges. Nobody has to think in degrees.
 - 2026-12-25: On the setup map, mark things that stick up with a dot in a circle, as survey maps do. Start zoomed out, so the accurate choice is the easy one.
 - 2026-12-24: Location, direction, and width are set on one map, the same for first setup and later changes. The photo only gives the location. The split and spacing stay on the main page, where their effect shows.
-- 2026-12-24: Reveal planes that eyes can't see: behind trees or hills, above the clouds, below the horizon. The page's advantage is that it knows they're there. Draw them as clearly as the rest, in outline, and say what hides them.
+- 2026-12-24: Reveal planes that eyes can't see: behind trees or hills, above the clouds, below the horizon. The page's advantage is that it knows they're there. Say what hides them.
 - 2026-12-24: At setup, tell people what to expect when it matters, such as mostly high planes passing over. Where that's so, start with mostly map.
 - 2026-12-24: When two airports are equally likely and there's no route to settle it, name neither.
 - 2026-12-24: Your own airport goes by its code ("Landing at EUG"). Others go by city ("Landing at Burbank"), unless two share one.
@@ -126,6 +128,7 @@ Checked 2026-12-24 with ADS-B Exchange's free hourly snapshots for 2026-07-01 an
 
 ## Done
 
+- [x] 2026-12-26: Show the cloud base in the window, and partly cover the planes you can't see.
 - [x] 2026-12-26: Draw seven kinds of aircraft instead of five, on the window and the map, adding wide-body and four-engine jets. Size them in the window by distance.
 - [x] 2026-12-25: Count planes and crossings separately in the day's statistics.
 - [x] 2026-12-25: Set the window up on OpenStreetMap, with landmarks marked and the width taken from the edges of the view.
