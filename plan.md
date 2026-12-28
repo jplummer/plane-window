@@ -4,7 +4,7 @@ Identify the planes going in and out of EUG as seen from our main windows.
 
 ## Current status
 
-Started 2026-12-23. The web page works on live data and is ready for a week's trial on a tablet by the window. No hardware chosen. The code is public at https://github.com/jplummer/plane-window. Notes that would give away the house's location are in plan.local.md, which Git ignores.
+Started 2026-12-23. The web page works on live data and is ready for a week's trial on a tablet by the window. Hardware is looked into but parked, with nothing chosen (see Hardware under Background). The code is public at https://github.com/jplummer/plane-window. Notes that would give away the house's location are in plan.local.md, which Git ignores.
 
 ## Where this is going
 
@@ -47,6 +47,7 @@ What makes that hard:
 
 ## Maybe / for later
 
+- When hardware comes off the shelf: draw the page at 960 × 680 in four tones with no smoothed edges, and see whether text and small planes hold up. It won't show how the panel's greys look.
 - E-paper version: a wide strip with EUG fixed at the center and planes closing in or heading out on either side.
 - Use the Poem/1 clock as a first e-paper screen (see ~/Projects/poem-too). It asks its server for text once a minute, two lines at a time, so it could name the plane but not draw the sky.
 - A separate product: a phone app that names the plane you point at, with the label over the real sky, similar to Pointer-AR (see ~/Projects/pointer-ar). Lining a plane up with where you see it belongs there, since this page is a diagram.
@@ -67,6 +68,7 @@ What makes that hard:
 - How often do the public feeds lose planes low on approach?
 - How far away can we spot small planes? The script guesses 6 miles.
 - What counts as overhead? The script guesses within 1.5 miles and below 10,000 ft. The `overhead` rows in the log will help correct it.
+- Can the 13.3" (K) panel show grey in its quick updates, or only black and white? If only black and white, hidden planes could be outlines, as on the map. Find out before buying.
 - Where should it run long term? The trial needs the Mac awake.
 
 ## Settled
@@ -106,6 +108,7 @@ What makes that hard:
 - Routes: the Virtual Radar Server list hosted by adsb.lol, then adsbdb, looked up by flight number. The first lists every leg and is kept current. adsbdb supplies airline names, but its routes are often old: on 2026-12-24 it had a usable route for 4 of 37 airline flights at EUG, against 32 with both. ADS-B doesn't broadcast origin or destination, and the table goes stale, so the script checks each route against the plane's movement.
 - Airports: `airports.json`, 929 US airports with a runway of 4,000 feet or more, built by `build-airports.mjs` from OurAirports. The altitude corrections come from the National Geodetic Survey, which gave wrong answers when asked for several at once, so the script asks one at a time.
 - Cloud base: the nearest weather report from aviationweather.gov, every 10 minutes. The service has slow spells, so after a failure the script retries in 1, 2, 4, then 8 minutes and keeps the last report for two hours.
+- Limits: adsb.lol allows 500 requests a day per address without a key (its docs, read 2026-12-27). At one every 5 seconds, that's about 40 minutes of standing in for adsb.fi.
 - Some small planes may not broadcast ADS-B at all, and won't appear.
 
 ### Where it would be dull
@@ -117,6 +120,26 @@ Checked 2026-12-24 with ADS-B Exchange's free hourly snapshots for 2026-07-01 an
 - Dullest places: the southern Oregon coast, the far north coast of California, northern New England, and parts of the Dakotas, Montana, eastern New Mexico, and the Texas border.
 - What the window can see matters more than the town. With the horizon blocked to 15°, planes below 10,000 feet are in view under 2% of the time for 37% of people, against 4.5% with an open one.
 - Limits: two days, 48 snapshots, no clouds or hills, and small planes without ADS-B are missing. Remote areas may look emptier than they are, because receivers there are sparse.
+
+### Hardware
+
+Looked into 2026-12-27, then parked. Prices are from that day.
+
+Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A rough guess for everything, frame included, is $200–250.
+
+| Panel | Pixels | Greys | Full redraw | Price with driver board |
+|---|---|---|---|---|
+| [Waveshare 13.3" (K)](https://www.waveshare.com/13.3inch-e-paper-hat-k.htm) | 960 × 680 | 4 | 5 s | $145 |
+| [Waveshare 10.3"](https://www.waveshare.com/10.3inch-e-paper-hat.htm) | 1872 × 1404 | 16 | under 1 s | $203 |
+| [Waveshare 13.3"](https://www.waveshare.com/13.3inch-e-paper-hat.htm) | 1600 × 1200 | 16 | under 1 s | $408 |
+
+- A 31.2" panel runs roughly $1,430–1,630 by one price guide, plus about $350 for a driver.
+- The (K) shows an area of 275 × 195 mm, a bit smaller than a sheet of paper. At 88 pixels per inch, small text will look coarse up close.
+- [Its manual](https://www.waveshare.com/wiki/13.3inch_e-Paper_HAT_(K)_Manual) recommends at least 3 minutes between refreshes, gives a life of about a million, and says to keep it out of direct sun. At 16 hours a day, a refresh every 30 seconds uses that up in about 1.4 years, and every 3 minutes in over 8. So redraw only when something worth showing changes.
+- The panel's tones are fixed, so the design picks among four and doesn't set their values.
+- The Pi can run the script mostly as is. A full browser would be a squeeze in its 512 MB, so the new work is drawing the picture directly and sending it to the panel. The Pi lists at $15, but stock was scarce.
+- An ESP32 board uses less power but means rewriting the script. The frame will have a cord anyway.
+- E-ink has no light of its own, so it needs a lit room at night.
 
 ### Files it creates
 
