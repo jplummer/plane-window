@@ -147,7 +147,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ### The replay
 
-- `record.mjs` saves what adsb.lol sends, plus weather and routes, to `recordings/`. Git ignores that folder, since it holds tail numbers. adsb.lol's data is under the ODbL license, so credit it.
+- `record.mjs` saves what adsb.lol sends, plus weather and routes, to `recordings/`. Git ignores that folder, since it holds tail numbers. It won't start unless adsb.lol has enough requests left for the whole recording. adsb.lol's data is under the ODbL license, so credit it.
 - `build-replay.mjs` runs a recording through the same code as live planes and writes a page to `replay/` that any web host can serve. It reuses the live page as is, so a design change only needs a rebuild.
 - `index.html` scales the page to fit. `page.html` is the page. Visitors land partway through, by the clock, and it repeats.
 
@@ -163,6 +163,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-28: Check that enough requests are left before recording.
 - [x] 2026-12-28: Go back to adsb.fi after a minute on adsb.lol. Before this, one failure kept the page on adsb.lol until its 500 requests a day ran out.
 - [x] 2026-12-27: Use one rule for solid and grey planes in both views, and drop the map's outlines.
 - [x] 2026-12-27: Move the airport's triangle and label into the window view, on one baseline just above the line.
