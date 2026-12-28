@@ -75,6 +75,7 @@ What makes that hard:
 
 ## Settled
 
+- 2026-12-27: There's no home airport to set or choose. Whether to show one city or two is decided plane by plane. A plane using the only airport with airline service on the map shows just its other end ("from Dallas"). Where there are several, name both ends ("Dallas to BUR"). Anything passing by shows both cities.
 - 2026-12-27: Visitors to jonplummer.com get a recording of real traffic, seen from the demo's viewpoint in Salt Lake City, and labeled as one. It needs no server. Live planes would need one, and adsb.fi's terms say personal use only. The statistics cover the hour recorded. It keeps its landscape shape on a phone, since the frame will be landscape. Tail numbers of private planes stay out of it.
 - 2026-12-26: Four tones at most, with no see-through colors, so the design can move to a four-tone e-ink screen.
 - 2026-12-27: In the window, a plane you can't see is dark grey, one tone lighter than the rest, whatever hides it. Tapping it says why. Never remove it, and keep its name clear. The map still uses outlines. Stripes, and small hills or clouds in front of the plane, were tried and dropped.
@@ -162,6 +163,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-27: Name the local airport on a plane's label where several have airline service.
 - [x] 2026-12-27: Record real traffic, and turn a recording into a page that needs no server.
 - [x] 2026-12-27: Draw planes you can't see in dark grey, in place of the small hills and clouds in front of them.
 - [x] 2026-12-26: Cut the page to four tones, and redraw the aircraft so their weight matches their size.

@@ -222,3 +222,19 @@ test('a replay keeps the statistics and leaves out what would identify an owner'
   assert.equal(data.same.tally.crossed, 2);
   assert.deepEqual(data.frames[0].planes.map(p => p.name).sort(), ['Cessna 172', 'TST101']);
 });
+
+test('a label names the local airport only when several have airline service', () => {
+  const source = fs.readFileSync(new URL('plane-window.mjs', import.meta.url), 'utf8');
+  const code = source.slice(source.indexOf('function caption(p)'), source.indexOf('function best()'));
+  const caption = new Function('S', code + 'return caption');
+  const route = { origin: { city: 'Dallas' }, destination: { city: 'Burbank' } }, out = { origin: { city: 'Burbank' }, destination: { city: 'Dallas' } };
+  const one = caption({ airports: [{ label: 'EUG', served: true }, { label: 'Corvallis', served: false }] });
+  const several = caption({ airports: [{ label: 'BUR', served: true }, { label: 'Ontario', served: true }] });
+  assert.equal(one({ phase: 'arriving', at: 'EUG', route }), 'from Dallas');
+  assert.equal(one({ phase: 'departing', at: 'EUG', route: out }), 'to Dallas');
+  assert.equal(one({ phase: 'arriving', at: 'Corvallis', route }), 'Dallas to Corvallis');
+  assert.equal(several({ phase: 'arriving', at: 'BUR', route }), 'Dallas to BUR');
+  assert.equal(several({ phase: 'departing', at: 'BUR', route: out }), 'BUR to Dallas');
+  assert.equal(several({ phase: 'passing', route }), 'Dallas to Burbank');
+  assert.equal(several({ phase: 'arriving', at: 'BUR', route: null }), '');
+});

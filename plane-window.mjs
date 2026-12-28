@@ -667,8 +667,12 @@ function doing(p){const r=p.route,pass=p.overMin==null?'passing by':'passing ove
  if(p.phase==='departing')return 'Just left '+p.at+(r?' for '+r.destination.city:'');
  if(r)return r.origin.city+' to '+r.destination.city+(p.phase==='passing'?', '+pass:'');
  return p.phase==='passing'?pass[0].toUpperCase()+pass.slice(1):p.light?(p.around?'Flying around '+p.around:'Flying locally'):'Flying nearby'}
-// A local airport is the other end for planes landing or leaving, so only planes flying past need both cities.
-function caption(p){const r=p.route;return !r?'':p.phase==='arriving'?'from '+r.origin.city:p.phase==='departing'?'to '+r.destination.city:r.origin.city+' to '+r.destination.city}
+// With one airline airport on the map, planes using it only need their other end. With several, name the one it's using.
+function caption(p){const r=p.route;if(!r)return '';
+ const served=S.airports.filter(a=>a.served),plain=served.length===1&&served[0].label===p.at;
+ if(p.phase==='arriving')return plain?'from '+r.origin.city:r.origin.city+' to '+p.at;
+ if(p.phase==='departing')return plain?'to '+r.destination.city:p.at+' to '+r.destination.city;
+ return r.origin.city+' to '+r.destination.city}
 function best(){const v=S.planes.filter(p=>p.visible);
  // A plane right over the house beats anything in the window, during and for a few minutes after.
  const o=S.flyover;if(o){const live=S.planes.find(p=>p.hex===o.hex);return o.over?live||o:{...(live||o),flewOver:o,gone:!live}}
