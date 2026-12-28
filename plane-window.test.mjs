@@ -28,7 +28,7 @@ test('compass differences wrap around north', () => {
   assert.equal(angleDiff(350, 10), -20);
 });
 
-test('a plane below the horizon is in the window, but can't be seen', () => {
+test('a plane below the horizon is in the window, but not visible', () => {
   const plane = { off: 10, el: 2, cloud: false, far: false, hill: false };
   assert.deepEqual(sight(plane, 120), { inWindow: true, low: false, visible: true });
   assert.deepEqual(sight({ ...plane, el: -0.5 }, 120), { inWindow: true, low: true, visible: false });
