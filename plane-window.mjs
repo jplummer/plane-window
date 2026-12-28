@@ -264,7 +264,7 @@ export function minutesToOver(p) {
   if (ahead <= 0 || Math.abs(aside) > OVER_MILES || p.gs < 1) return null;
   return Math.max(1, Math.round((ahead - Math.sqrt(OVER_MILES ** 2 - aside ** 2)) / (p.gs * 1.15078) * 60));
 }
-// Is it the way the window looks, and could you see it? One that's too low still gets drawn, as a ghost.
+// Is it the way the window looks, and could you see it? One that's too low still gets drawn, in grey.
 export function sight(p, width) {
   const inWindow = Math.abs(p.off) <= width / 2, low = p.el <= 0.3;
   return { inWindow, low, visible: inWindow && !low && !p.cloud && !p.far && !p.hill };
@@ -439,7 +439,7 @@ function ingest(list, feed) {
   for (const p of planes) {
     trackPass(p);
     const m = memory.get(p.hex);
-    if (p.inWindow && !p.low) {        // ghosts don't count as crossing the window
+    if (p.inWindow && !p.low) {        // one that's too low doesn't count as crossing the window
       if (!m.crossedAt || Date.now() - m.lastInWindow > 10 * 6e4) { m.crossedAt = Date.now(); m.logged = m.spotted = false; }
       m.lastInWindow = Date.now();
       // Give the route lookup a moment before writing the row.
@@ -610,7 +610,7 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .plane{--ring:max(44px,calc(var(--s) + 4px))}.plane b{position:absolute;bottom:calc(24px + var(--s)*.3);left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
 .plane b i{display:block;font-style:normal;font-weight:400;font-size:13px}
 /* A plane you can't see is grey. Its name stays clear. */
-.plane.unseen .craft{fill:var(--mid)}
+.unseen .craft{fill:var(--mid)}
 /* The cloud base, seen from below. Grey is what you can't see through, as on the map. */
 #clouds{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#clouds path{fill:none;stroke:var(--ground);stroke-width:2}#clouds .lid{fill:var(--ground)}#sky .rule,.ceil{color:var(--ink)}
 .plane.on b{font-weight:700;font-size:17px;bottom:calc(26px + var(--ring)/2)}.plane.on::after{content:"";position:absolute;inset:calc(22px - var(--ring)/2);border:2px solid var(--ink);border-radius:50%}
@@ -625,7 +625,6 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .blip.new{transition:none}.blip svg{overflow:visible;position:absolute;inset:9px;width:26px;height:26px;fill:currentColor}
 .blip b{position:absolute;left:38px;top:4px;text-align:left;white-space:nowrap;font-weight:500;font-size:13px;line-height:1.2}.blip.flip b{left:auto;right:38px;text-align:right}
 .blip b i{display:block;font-style:normal;font-weight:400;font-size:12px}
-.blip.dim svg{fill:none;stroke:currentColor;stroke-width:2.5}
 .blip.on{z-index:1}.blip.on b{font-weight:700}.blip.on::after{content:"";position:absolute;inset:2px;border:2px solid var(--ink);border-radius:50%}
 #info{position:absolute;left:24px;top:36px;max-width:60%;z-index:2;pointer-events:none}
 h1{font-size:clamp(30px,4.4vw,56px);line-height:1.04;margin:0;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
@@ -746,12 +745,11 @@ function drawMap(f){
  const keep={};
  for(const p of S.planes){const [x,y]=at(p.off,p.miles);if(x<-10||x>w+10||y<-10||y>h+10)continue;
   keep[p.hex]=1;let e=blips[p.hex];
-  if(!e){e=blips[p.hex]=el('button',null,'blip new');e.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><g>'+TOPS[p.kind]+'</g></svg>';e.append(el('b'));e.onclick=()=>toggle(p.hex);m.append(e);setTimeout(()=>e.classList.remove('new'),60)}
+  if(!e){e=blips[p.hex]=el('button',null,'blip new');e.innerHTML='<svg class="craft" viewBox="0 0 48 48" aria-hidden="true"><g>'+TOPS[p.kind]+'</g></svg>';e.append(el('b'));e.onclick=()=>toggle(p.hex);m.append(e);setTimeout(()=>e.classList.remove('new'),60)}
   e.style.transform='translate('+x+'px,'+y+'px)';
   const turn=(p.track-S.settings.facing)*rad;
   e.querySelector('g').setAttribute('transform','rotate('+Math.atan2(Math.sin(turn),Math.cos(turn)*flat)/rad+' 24 24)');
-  // Outlined means it's the way the window looks, but you can't see it.
-  e.classList.toggle('dim',p.inWindow&&!p.visible);e.classList.toggle('on',p.hex===f?.hex);e.classList.toggle('flip',x>w-170);
+  e.classList.toggle('unseen',!p.visible);e.classList.toggle('on',p.hex===f?.hex);e.classList.toggle('flip',x>w-170);
   const b=e.querySelector('b');b.textContent=p.name;
   for(const line of [caption(p),num(ft(p.agl))+' ft'+(p.vr>300?' \u2191':p.vr<-300?' \u2193':'')])if(line)b.append(el('i',line));
   e.setAttribute('aria-label',p.name+', '+KIND[p.kind].toLowerCase()+', '+doing(p)+', '+(p.inWindow?'in the window\u2019s view':side(p)))}

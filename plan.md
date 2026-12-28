@@ -70,7 +70,7 @@ What makes that hard:
 - How often do the public feeds lose planes low on approach?
 - How far away can we spot small planes? The script guesses 6 miles.
 - What counts as overhead? The script guesses within 1.5 miles and below 10,000 ft. The `overhead` rows in the log will help correct it.
-- Can the 13.3" (K) panel show grey in its quick updates, or only black and white? If only black and white, hidden planes could be outlines, as on the map. Find out before buying.
+- Can the 13.3" (K) panel show grey in its quick updates, or only black and white? If only black and white, hidden planes could be outlines, in both views. Find out before buying.
 - Where should it run long term? The trial needs the Mac awake.
 
 ## Settled
@@ -78,7 +78,7 @@ What makes that hard:
 - 2026-12-27: There's no home airport to set or choose. Whether to show one city or two is decided plane by plane. A plane using the only airport with airline service on the map shows just its other end ("from Dallas"). Where there are several, name both ends ("Dallas to BUR"). Anything passing by shows both cities.
 - 2026-12-27: Visitors to jonplummer.com get a recording of real traffic, seen from the demo's viewpoint in Salt Lake City, and labeled as one. It needs no server. Live planes would need one, and adsb.fi's terms say personal use only. The statistics cover the hour recorded. It keeps its landscape shape on a phone, since the frame will be landscape. Tail numbers of private planes stay out of it.
 - 2026-12-26: Four tones at most, with no see-through colors, so the design can move to a four-tone e-ink screen.
-- 2026-12-27: In the window, a plane you can't see is dark grey, one tone lighter than the rest, whatever hides it. Tapping it says why. Never remove it, and keep its name clear. The map still uses outlines. Stripes, and small hills or clouds in front of the plane, were tried and dropped.
+- 2026-12-27: One rule for planes in both views: solid if you should be able to see it from this window, dark grey if not. That includes planes off to the side or behind you, even one right over the house. Never remove a hidden plane, and keep its name clear. Tapping one in the window's direction says why you can't see it. If the grey is hard to tell apart, or a screen can't show it, switch to outlines in both views. Stripes, and small hills or clouds in front of the plane, were tried and dropped.
 - 2026-12-26: Show the cloud base as solid grey starting above the map's 5-mile ring, with thin lines above the 10- and 20-mile rings. A low base brings the grey down to the horizon.
 - 2026-12-26: Draw our own aircraft. The sets found were GPL or noncommercial, which don't fit this repo's MIT license, or a few loose drawings in different styles. At equal size, bigger aircraft should look heavier, and every engine should touch the plane.
 - 2026-12-26: Draw planes in the window by their length and their straight-line distance, height included. True scale would leave most of them as specks, so size follows the square root: four times as far looks half as big.
@@ -163,6 +163,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-27: Use one rule for solid and grey planes in both views, and drop the map's outlines.
 - [x] 2026-12-27: Move the airport's triangle and label into the window view, on one baseline just above the line.
 - [x] 2026-12-27: Name the local airport on a plane's label where several have airline service.
 - [x] 2026-12-27: Record real traffic, and turn a recording into a page that needs no server.
