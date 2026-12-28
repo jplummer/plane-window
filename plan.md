@@ -108,7 +108,7 @@ What makes that hard:
 
 ### Data
 
-- Positions: adsb.fi, falling back to adsb.lol. No key needed. Polled every 5 seconds with the page open, every 15 without.
+- Positions: adsb.fi, falling back to adsb.lol for a minute at a time. No key needed. Polled every 5 seconds with the page open, every 15 without.
 - Routes: the Virtual Radar Server list hosted by adsb.lol, then adsbdb, looked up by flight number. The first lists every leg and is kept current. adsbdb supplies airline names, but its routes are often old: on 2026-12-24 it had a usable route for 4 of 37 airline flights at EUG, against 32 with both. ADS-B doesn't broadcast origin or destination, and the table goes stale, so the script checks each route against the plane's movement.
 - Airports: `airports.json`, 929 US airports with a runway of 4,000 feet or more, built by `build-airports.mjs` from OurAirports. The altitude corrections come from the National Geodetic Survey, which gave wrong answers when asked for several at once, so the script asks one at a time.
 - Cloud base: the nearest weather report from aviationweather.gov, every 10 minutes. The service has slow spells, so after a failure the script retries in 1, 2, 4, then 8 minutes and keeps the last report for two hours.
@@ -163,6 +163,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-28: Go back to adsb.fi after a minute on adsb.lol. Before this, one failure kept the page on adsb.lol until its 500 requests a day ran out.
 - [x] 2026-12-27: Use one rule for solid and grey planes in both views, and drop the map's outlines.
 - [x] 2026-12-27: Move the airport's triangle and label into the window view, on one baseline just above the line.
 - [x] 2026-12-27: Name the local airport on a plane's label where several have airline service.

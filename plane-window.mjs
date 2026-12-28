@@ -455,13 +455,16 @@ function ingest(list, feed) {
   for (const [k, m] of memory) if (Date.now() - m.seen > 20 * 6e4) memory.delete(k);
   state = { planes, feed, updated: Date.now(), error: null };
 }
-let feedIndex = 0;
+// adsb.lol only stands in. It allows 500 requests a day, so go back to adsb.fi after a minute.
+export const whichFeed = (index, switchedAt, now) => index && now - switchedAt >= 6e4 ? 0 : index;
+let feedIndex = 0, switchedAt = 0;
 async function pollPlanes() {
+  feedIndex = whichFeed(feedIndex, switchedAt, Date.now());
   const around = AROUND, f = feeds()[feedIndex];
   try { const found = (await getJson(f.url)).ac || []; if (around === AROUND) ingest(found, f.name); }
   catch (e) {
     state.error = `${f.name}: ${e.message}`;
-    feedIndex = (feedIndex + 1) % feeds().length;     // try the other feed next time
+    feedIndex = (feedIndex + 1) % feeds().length; switchedAt = Date.now();     // try the other feed next time
   }
 }
 async function loop() {

@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff, bearing, kindOf, drawnSize } from './plane-window.mjs';
+import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, whichFeed, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff, bearing, kindOf, drawnSize } from './plane-window.mjs';
 import { readPhoto, toWorld, toPlace, headingTo, spanOf } from './setup.mjs';
 import { standouts, boxAround } from './landmarks.mjs';
 
@@ -237,4 +237,10 @@ test('a label names the local airport only when several have airline service', (
   assert.equal(several({ phase: 'departing', at: 'BUR', route: out }), 'BUR to Dallas');
   assert.equal(several({ phase: 'passing', route }), 'Dallas to Burbank');
   assert.equal(several({ phase: 'arriving', at: 'BUR', route: null }), '');
+});
+
+test('the spare plane feed is used for a minute at a time', () => {
+  assert.equal(whichFeed(0, 0, 9e9), 0);
+  assert.equal(whichFeed(1, 1000, 31000), 1);
+  assert.equal(whichFeed(1, 1000, 61000), 0);
 });
