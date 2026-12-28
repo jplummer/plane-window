@@ -163,7 +163,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
-- [x] 2026-12-27: Move the airport's triangle and label into the window view, standing on the line.
+- [x] 2026-12-27: Move the airport's triangle and label into the window view, on one baseline just above the line.
 - [x] 2026-12-27: Name the local airport on a plane's label where several have airline service.
 - [x] 2026-12-27: Record real traffic, and turn a recording into a page that needs no server.
 - [x] 2026-12-27: Draw planes you can't see in dark grey, in place of the small hills and clouds in front of them.

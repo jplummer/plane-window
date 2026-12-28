@@ -602,9 +602,9 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 #hills{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#hills path{fill:var(--paper);stroke:var(--mid);stroke-width:1.25;vector-effect:non-scaling-stroke;stroke-linejoin:round}#hills path:last-child{stroke:var(--ink);stroke-width:1.75}
 #marks{position:absolute;inset:0 0 auto;height:30px;font-size:14px;color:var(--mid);overflow:hidden}
 #marks span{position:absolute;top:5px;transform:translateX(-50%);white-space:nowrap}
-/* The triangle stands on the horizon line, and its point marks the airport. The label hangs beside it. */
-#sky .field{position:absolute;bottom:0;color:var(--ink);font-size:14px;line-height:20px;font-weight:600;white-space:nowrap;padding-left:10px;pointer-events:none}
-#sky .field::before{content:"";position:absolute;left:-6px;bottom:0;border:solid transparent;border-width:0 6px 10px;border-bottom-color:var(--ink)}
+/* The triangle's point marks the airport. It shares a baseline with the label, just above the line. */
+#sky .field{position:absolute;bottom:0;color:var(--ink);font-size:14px;line-height:20px;font-weight:600;white-space:nowrap;pointer-events:none}
+#sky .field::before{content:"";display:inline-block;margin:0 4px 0 -6px;border:solid transparent;border-width:0 6px 10px;border-bottom-color:var(--ink)}
 .plane{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform var(--glide,5s) linear;cursor:pointer}
 .plane.new,.still .plane,.still .blip{transition:none}.plane svg{position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);transform:translate(-50%,-50%);fill:currentColor}
 .plane{--ring:max(44px,calc(var(--s) + 4px))}.plane b{position:absolute;bottom:calc(24px + var(--s)*.3);left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
