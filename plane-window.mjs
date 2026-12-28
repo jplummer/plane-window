@@ -602,9 +602,9 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 #hills{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#hills path{fill:var(--paper);stroke:var(--mid);stroke-width:1.25;vector-effect:non-scaling-stroke;stroke-linejoin:round}#hills path:last-child{stroke:var(--ink);stroke-width:1.75}
 #marks{position:absolute;inset:0 0 auto;height:30px;font-size:14px;color:var(--mid);overflow:hidden}
 #marks span{position:absolute;top:5px;transform:translateX(-50%);white-space:nowrap}
-/* The triangle's point marks the airport; the label hangs beside it. */
-#marks .field{color:var(--ink);font-weight:600;transform:none;padding-left:10px}
-#marks .field::before{content:"";position:absolute;left:-6px;top:4px;border:solid transparent;border-width:0 6px 10px;border-bottom-color:var(--ink)}
+/* The triangle stands on the horizon line, and its point marks the airport. The label hangs beside it. */
+#sky .field{position:absolute;bottom:0;color:var(--ink);font-size:14px;line-height:20px;font-weight:600;white-space:nowrap;padding-left:10px;pointer-events:none}
+#sky .field::before{content:"";position:absolute;left:-6px;bottom:0;border:solid transparent;border-width:0 6px 10px;border-bottom-color:var(--ink)}
 .plane{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform var(--glide,5s) linear;cursor:pointer}
 .plane.new,.still .plane,.still .blip{transition:none}.plane svg{position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);transform:translate(-50%,-50%);fill:currentColor}
 .plane{--ring:max(44px,calc(var(--s) + 4px))}.plane b{position:absolute;bottom:calc(24px + var(--s)*.3);left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
@@ -758,7 +758,7 @@ function drawMap(f){
  for(const h in blips)if(!keep[h]){blips[h].remove();delete blips[h]}}
 function draw(){
  document.documentElement.classList.toggle('night',S.night);
- sky.querySelectorAll('.rule,.ceil').forEach(e=>e.remove());
+ sky.querySelectorAll('.rule,.ceil,.field').forEach(e=>e.remove());
  for(const d of [5,15,30]){const r=el('div',d+'\u00b0 up','rule');r.style.top=yOf(d)+'px';sky.prepend(r)}
  if(S.weather)sky.prepend(el('div',S.weather.ceiling!=null?'Cloud base '+num(S.weather.ceiling)+' ft':'No cloud ceiling','ceil'));
  getHills();drawHills();drawClouds();
@@ -784,7 +784,7 @@ function draw(){
  // Airports in the window, nearest first. Small ones only when there's nothing bigger, and none on top of another.
  const seen=S.airports.filter(a=>Math.abs(a.off)<S.settings.width/2),taken=[];
  for(const a of seen.some(a=>a.served)?seen.filter(a=>a.served):seen){const x=xOf(a.off);if(taken.some(t=>Math.abs(t-x)<60))continue;
-  taken.push(x);const s=el('span',a.iata,'field');s.style.left=x+'px';marks.append(s)}
+  taken.push(x);const s=el('span',a.iata,'field');s.style.left=x+'px';s.setAttribute('aria-hidden','true');sky.append(s)}
  const over=f&&(f.flewOver?(f.flewOver.el>40?'Flew over ':'Flew past ')+ago(f.flewOver.at):f.overhead?(f.el>40?'Right overhead':'Close by'):'');$('when').hidden=!over;$('when').textContent=over||'';
  if(f){const at=f.flewOver||f;$('name').textContent=f.name;$('what').textContent=f.gone?doing(f).replace(/ in about .*/,''):doing(f);
   $('how').textContent=[f.name===f.type?f.reg:f.type,num(ft(at.agl))+' ft up'+(f.flewOver?' as it passed':''),f.flewOver||f.overhead?'':mi(f.miles)<1?'under a mile away':mi(f.miles)+(mi(f.miles)===1?' mile':' miles')+' away'].filter(Boolean).join(', ')+'. '+(f.flewOver||f.overhead||f.visible||!f.inWindow?'':f.hill?'Behind the hills.':f.low?'Too low to see from here.':f.cloud?'Above the clouds.':'Probably too far to see.');}
