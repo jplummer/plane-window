@@ -1,6 +1,11 @@
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff, bearing, kindOf, drawnSize } from './plane-window.mjs';
 import { readPhoto, toWorld, toPlace, headingTo, spanOf } from './setup.mjs';
 import { standouts, boxAround } from './landmarks.mjs';
@@ -199,4 +204,21 @@ test('planes are drawn smaller with distance, counting height as well as miles a
   assert.equal(drawnSize(125, 4), 2 * drawnSize(125, 16));
   assert.ok(drawnSize(232, 20) > drawnSize(125, 20));
   assert.ok(drawnSize(28, 500) >= 15 && drawnSize(232, 0) <= 68);
+});
+
+test('a replay keeps the statistics and leaves out what would identify an owner', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plane-window-'));
+  const at = Date.UTC(2026, 6, 1, 18), rows = [{ at, home: { lat: 40.7774, lon: -111.8882 }, every: 12 }];
+  for (let i = 0; i < 4; i++) rows.push({ at: at + i * 12000, ac: [
+    { hex: 'abc123', flight: 'N555XX', r: 'N555XX', t: 'C172', category: 'A1', alt_geom: 6500, gs: 90, track: 0, lat: 40.78 + i * 0.005, lon: -111.94 },
+    { hex: 'def456', flight: 'TST101', r: 'N101XX', t: 'A320', category: 'A3', alt_geom: 9000, gs: 200, track: 0, lat: 40.75 + i * 0.01, lon: -112 }] });
+  const file = path.join(dir, 'made-up.jsonl');
+  fs.writeFileSync(file, rows.map(r => JSON.stringify(r)).join('\n'));
+  execFileSync(process.execPath, [fileURLToPath(new URL('build-replay.mjs', import.meta.url)), file, path.join(dir, 'out')]);
+  const text = fs.readFileSync(path.join(dir, 'out', 'replay.json'), 'utf8'), data = JSON.parse(text);
+  fs.rmSync(dir, { recursive: true });
+  assert.doesNotMatch(text, /N555XX|N101XX|abc123|def456/);
+  assert.equal(data.frames.length, 4);
+  assert.equal(data.same.tally.crossed, 2);
+  assert.deepEqual(data.frames[0].planes.map(p => p.name).sort(), ['Cessna 172', 'TST101']);
 });

@@ -9,5 +9,8 @@ plan.local.md
 
 plane-window-demo-log.csv
 
+# Raw recordings hold tail numbers. The replay made from one doesn't.
+recordings/
+
 # Generated from a private repo by project-template/bin/sync-voice.sh
 .agents/rules/voice.mdc

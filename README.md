@@ -34,6 +34,10 @@ Anyone on your network can open the page. Don't put it on the open internet: its
 
 Run `npm run dev`. When you save a change to the code, the server restarts and any open page reloads itself. Run `npm test` for the tests.
 
+## Make a replay
+
+`node record.mjs` records an hour of real traffic at the demo's viewpoint. `node build-replay.mjs recordings/<file>` turns that into a page that any web host can serve, with nothing running behind it. Private planes' tail numbers stay out of the page. Recordings come from [adsb.lol](https://adsb.lol), whose data is under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) license, so keep the credit. An hour takes 300 of the 500 requests it allows in a day.
+
 ## Keep your location private
 
 The plane feeds never receive your location. They get the airport's, or a point rounded to a quarter of a degree.

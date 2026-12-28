@@ -36,6 +36,8 @@ What makes that hard:
 
 ## Open tasks
 
+- [ ] Replay for jonplummer.com: record an hour over Salt Lake City in daylight, build the replay from it, and check how it looks.
+- [ ] Replay, next: put it on a /sides/ page in the jonplummer-11ty repo, with a write-up.
 - [ ] Set the direction on an iPhone by tapping the map, then compare it with a direction worked out some other way. Within about 5° is good enough for other people to use.
 - [ ] Setup, next: look up an address when a photo has no location.
 - [ ] Setup, next: say what to expect, and choose the starting split, from a table of how busy the sky is.
@@ -73,6 +75,7 @@ What makes that hard:
 
 ## Settled
 
+- 2026-12-27: Visitors to jonplummer.com get a recording of real traffic, seen from the demo's viewpoint in Salt Lake City, and labeled as one. It needs no server. Live planes would need one, and adsb.fi's terms say personal use only. The statistics cover the hour recorded. It keeps its landscape shape on a phone, since the frame will be landscape. Tail numbers of private planes stay out of it.
 - 2026-12-26: Four tones at most, with no see-through colors, so the design can move to a four-tone e-ink screen.
 - 2026-12-27: In the window, a plane you can't see is dark grey, one tone lighter than the rest, whatever hides it. Tapping it says why. Never remove it, and keep its name clear. The map still uses outlines. Stripes, and small hills or clouds in front of the plane, were tried and dropped.
 - 2026-12-26: Show the cloud base as solid grey starting above the map's 5-mile ring, with thin lines above the 10- and 20-mile rings. A low base brings the grey down to the horizon.
@@ -141,6 +144,12 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 - An ESP32 board uses less power but means rewriting the script. The frame will have a cord anyway.
 - E-ink has no light of its own, so it needs a lit room at night.
 
+### The replay
+
+- `record.mjs` saves what adsb.lol sends, plus weather and routes, to `recordings/`. Git ignores that folder, since it holds tail numbers. adsb.lol's data is under the ODbL license, so credit it.
+- `build-replay.mjs` runs a recording through the same code as live planes and writes a page to `replay/` that any web host can serve. It reuses the live page as is, so a design change only needs a rebuild.
+- `index.html` scales the page to fit. `page.html` is the page. Visitors land partway through, by the clock, and it repeats.
+
 ### Files it creates
 
 - `plane-window-settings.json`: the home location (height is optional), the previous one in case a move was a mistake, plus the window center and width saved from the page.
@@ -153,6 +162,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-27: Record real traffic, and turn a recording into a page that needs no server.
 - [x] 2026-12-27: Draw planes you can't see in dark grey, in place of the small hills and clouds in front of them.
 - [x] 2026-12-26: Cut the page to four tones, and redraw the aircraft so their weight matches their size.
 - [x] 2026-12-26: Show the cloud base in the window, and partly cover the planes you can't see.

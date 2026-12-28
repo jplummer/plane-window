@@ -311,17 +311,21 @@ function routeFor(cs) {
   return hit?.route ?? null;
 }
 let weather = null, weatherFails = 0;
+// The nearest station that answered.
+function readWeather(reports) {
+  const station = AROUND.stations.find(a => reports.some(m => m.icaoId === a.icao));
+  if (!station) throw new Error('no station nearby is reporting');
+  const m = reports.find(m => m.icaoId === station.icao);
+  const lids = (m.clouds || []).filter(c => ['BKN', 'OVC', 'OVX', 'VV'].includes(c.cover) && c.base != null).map(c => c.base);
+  return { ceiling: lids.length ? Math.min(...lids) : null, visMi: parseFloat(m.visib) || 10, elevFt: station.elevFt, at: Date.now() };
+}
 async function pollWeather() {
   if (DEMO) { weather = { ceiling: 4500, visMi: 10, elevFt: groundLevel(), at: Date.now() }; return true; }
   const around = AROUND;
   try {
     const reports = await getJson('https://aviationweather.gov/api/data/metar?ids=' + AROUND.stations.map(a => a.icao).join(',') + '&format=json', weatherFails ? 20000 : 9000);
-    const station = AROUND.stations.find(a => reports.some(m => m.icaoId === a.icao));
-    if (!station) throw new Error('no station nearby is reporting');
     if (around !== AROUND) return true;      // moved while this was loading
-    const m = reports.find(m => m.icaoId === station.icao);
-    const lids = (m.clouds || []).filter(c => ['BKN', 'OVC', 'OVX', 'VV'].includes(c.cover) && c.base != null).map(c => c.base);
-    weather = { ceiling: lids.length ? Math.min(...lids) : null, visMi: parseFloat(m.visib) || 10, elevFt: station.elevFt, at: Date.now() };
+    weather = readWeather(reports);
   } catch (e) {
     // The service has slow spells. The last report stays in use for two hours, so only say when a spell starts and ends.
     if (!weatherFails++) console.error(`No weather report (${e.message}). ${weather ? 'Using the last one and trying' : 'Trying'} again until one comes.`);
@@ -359,7 +363,10 @@ try {
   }
 } catch {}
 const justLogged = (ev, p) => Date.now() - (recent.get(ev + p.reg) ?? 0) < 10 * 6e4;
+let logging = true;
 function log(ev, p) {
+  bump(ev, p.reg || p.callsign);
+  if (!logging) return;
   const row = [localStamp(), ev, p.callsign, p.reg, p.type, p.phase, p.route?.origin.iata, p.route?.destination.iata,
     Math.round(p.az), p.el.toFixed(1), p.miles.toFixed(1), weather?.ceiling]
     .map(v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',');
@@ -367,7 +374,6 @@ function log(ev, p) {
     if (!fs.existsSync(LOG_FILE)) fs.writeFileSync(LOG_FILE, COLS.join(',') + '\n');
     fs.appendFileSync(LOG_FILE, row + '\n');
   } catch (e) { console.error('Could not write the log:', e.message); }
-  bump(ev, p.reg || p.callsign);
 }
 
 // ---------- the main loop ----------
@@ -523,6 +529,22 @@ function demoPlanes() {
   ];
 }
 
+// ---------- replay ----------
+// Runs a recording from record.mjs through the same steps as live planes, and returns what the page would have been sent.
+// The caller sets the clock, since everything here goes by Date.now(). Run it with --demo, for the demo's viewpoint.
+export async function replay(rows, setClock) {
+  await loadHills();
+  logging = false; recent.clear(); memory.clear(); passes.clear(); tally = newTally(localStamp().slice(0, 10));
+  for (const r of rows) if (r.cs) routes.set(r.cs, { at: r.at, ttl: Infinity, route: r.route });
+  const frames = [];
+  for (const r of rows) {
+    setClock(r.at);
+    if (r.metar) try { weather = readWeather(r.metar); } catch (e) { console.error('Skipped a weather report:', e.message); }
+    if (r.ac) { ingest(r.ac, 'adsb.lol'); frames.push(snapshot()); }
+  }
+  return { frames, hills: hills && { step: hills.step, bands: hills.bands }, page: PAGE };
+}
+
 // ---------- web server ----------
 const readBody = req => new Promise((ok, no) => { let b = ''; req.on('data', d => { b += d; if (b.length > 2000) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(b)); req.on('error', no); });
 function snapshot() {
@@ -583,7 +605,7 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 /* The triangle's point marks the airport; the label hangs beside it. */
 #marks .field{color:var(--ink);font-weight:600;transform:none;padding-left:10px}
 #marks .field::before{content:"";position:absolute;left:-6px;top:4px;border:solid transparent;border-width:0 6px 10px;border-bottom-color:var(--ink)}
-.plane{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform 5s linear;cursor:pointer}
+.plane{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform var(--glide,5s) linear;cursor:pointer}
 .plane.new,.still .plane,.still .blip{transition:none}.plane svg{position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);transform:translate(-50%,-50%);fill:currentColor}
 .plane{--ring:max(44px,calc(var(--s) + 4px))}.plane b{position:absolute;bottom:calc(24px + var(--s)*.3);left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
 .plane b i{display:block;font-style:normal;font-weight:400;font-size:13px}
@@ -599,7 +621,7 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 #ground .view{fill:var(--paper)}#ground .ring{fill:none;stroke:var(--mid);stroke-dasharray:1 5}
 #ground .runway{stroke:var(--ink);stroke-width:2.5}#ground .airport{fill:var(--ink);font-weight:600;font-size:14px}
 #ground .minor .runway{stroke:var(--mid)}#ground .minor .airport{fill:var(--mid);font-weight:400;font-size:12px}
-.blip{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform 5s linear;cursor:pointer}
+.blip{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform var(--glide,5s) linear;cursor:pointer}
 .blip.new{transition:none}.blip svg{overflow:visible;position:absolute;inset:9px;width:26px;height:26px;fill:currentColor}
 .blip b{position:absolute;left:38px;top:4px;text-align:left;white-space:nowrap;font-weight:500;font-size:13px;line-height:1.2}.blip.flip b{left:auto;right:38px;text-align:right}
 .blip b i{display:block;font-style:normal;font-weight:400;font-size:12px}
@@ -626,10 +648,12 @@ input{font:inherit;width:80px;min-height:44px;padding:4px 8px;background:none;co
 </style></head><body>
 <div id="sky" aria-label="The sky as seen from the window"></div>
 <main id="map" aria-label="Map from above, turned so the way the window looks is up"><div id="marks" aria-hidden="true"></div><section id="info" aria-live="polite"><p id="when" hidden></p><h1 id="name">Looking for planes</h1><p id="what"></p><p id="how"></p></section></main>
-<footer><details><summary>Adjust the view</summary><form id="set"><label id="split">Map<input name="split" type="range" min="20" max="60" aria-label="Height of the window view, as a percentage of the screen">Window</label><span>Drag toward the one you want bigger.</span><label id="lined"><input name="lined" type="checkbox">Put each plane straight above its spot on the map</label><span>Squeezes the middle of the window view and stretches the sides. Works up to 150 degrees wide. Each device keeps its own size and spacing.</span><a class="act" href="/setup">Change where the window is or which way it looks</a></form></details>
-<span id="warn" hidden></span><div id="facts"><span id="count"></span><span>Planes: <a href="https://adsb.fi">adsb.fi</a> or <a href="https://adsb.lol">adsb.lol</a>. Routes: <a href="https://github.com/vradarserver/standing-data">VRS</a>, <a href="https://www.adsbdb.com">adsbdb</a></span></div></footer>
+<footer><details><summary>Adjust the view</summary><form id="set"><label id="split">Map<input name="split" type="range" min="20" max="60" aria-label="Height of the window view, as a percentage of the screen">Window</label><span>Drag toward the one you want bigger.</span><label id="lined"><input name="lined" type="checkbox">Put each plane straight above its spot on the map</label><span>Squeezes the middle of the window view and stretches the sides. Works up to 150 degrees wide. Each device keeps its own size and spacing.</span><a class="act" id="move" href="/setup">Change where the window is or which way it looks</a></form></details>
+<span id="warn" hidden></span><div id="facts"><span id="count"></span><span>Planes: <span id="fi"><a href="https://adsb.fi">adsb.fi</a> or </span><a href="https://adsb.lol">adsb.lol</a>. Routes: <a href="https://github.com/vradarserver/standing-data">VRS</a>, <a href="https://www.adsbdb.com">adsbdb</a></span></div></footer>
 <script>
-const $=i=>document.getElementById(i),sky=$('sky');let S=null,version='',pin=null,quiet=null,els={},blips={},missed=0;
+const $=i=>document.getElementById(i),sky=$('sky');// A replay brings its own answers, in place of the server's.
+const ask=window.replay||(async u=>(await fetch(u)).json());
+let S=null,version='',pin=null,quiet=null,els={},blips={},missed=0;
 const MAXEL=60,yOf=el=>(1-(Math.sqrt(Math.min(MAXEL,Math.max(0,el))+.25)-.5)/(Math.sqrt(MAXEL+.25)-.5)*.8)*(sky.clientHeight-26);
 // Two ways to space directions across the window view: evenly, or as the map does, so each plane stands straight above its twin.
 let lined=false;
@@ -679,7 +703,7 @@ const drawnSize=${drawnSize};
 const KIND={quad:'Four-engine jet',wide:'Wide-body jet',jet:'Jet',rearjet:'Small jet',turboprop:'Turboprop',light:'Small plane',heli:'Helicopter'};
 const icon=p=>'<svg class="craft" viewBox="0 0 48 48" aria-hidden="true"><g>'+ICONS[p.kind]+'</g></svg>';
 let hills=null,hillsAsked=0;
-async function getHills(){if(hills||!S.hasHills||hillsAsked)return;hillsAsked=1;try{hills=await(await fetch('/api/hills')).json();draw()}finally{hillsAsked=0}}
+async function getHills(){if(hills||!S.hasHills||hillsAsked)return;hillsAsked=1;try{hills=await ask('/api/hills');draw()}finally{hillsAsked=0}}
 // Far ridges first, then nearer ones painted over them.
 function drawHills(){sky.querySelector('#hills')?.remove();if(!hills)return;
  const h=sky.clientHeight,w=S.settings.width,s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.id='hills';s.setAttribute('aria-hidden','true');
@@ -768,12 +792,12 @@ function draw(){
    (next.phase==='arriving'?', landing '+(S.airports.filter(a=>a.served).length>1?'at '+next.at+' ':'')+'in about '+next.etaMin:', passing over in about '+next.overMin)+' min';
   const l=S.lastSeen;$('how').textContent=l?'Last: '+l.name+(l.route?', '+l.route.origin.city+' to '+l.route.destination.city:'')+', '+ago(l.at):''}
  drawMap(f);
- const t=S.tally;$('count').textContent='Today: '+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window'+(t.crossings>t.crossed?', '+t.crossings+' times in all':'')+'. '+t.spottable+(t.spottable===1?' was':' were')+' easy to spot, and '+t.overhead+' flew over.';
- const stale=S.updated&&S.now-S.updated>45000,w=$('warn');w.hidden=!(S.demo||stale||(S.error&&!S.updated));
- w.textContent=S.demo?'Demo: these planes are made up':stale?'No fresh data for '+Math.round((S.now-S.updated)/1000)+' seconds':'Can\u2019t reach the plane feeds. Trying again.';}
+ const t=S.tally;$('count').textContent=(S.recorded?'In that time: ':'Today: ')+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window'+(t.crossings>t.crossed?', '+t.crossings+' times in all':'')+'. '+t.spottable+(t.spottable===1?' was':' were')+' easy to spot, and '+t.overhead+' flew over.';
+ const stale=S.updated&&S.now-S.updated>45000,w=$('warn');w.hidden=!(S.recorded||S.demo||stale||(S.error&&!S.updated));
+ w.textContent=S.recorded||(S.demo?'Demo: these planes are made up':stale?'No fresh data for '+Math.round((S.now-S.updated)/1000)+' seconds':'Can\u2019t reach the plane feeds. Trying again.');}
 const ago=t=>{const m=Math.round((S.now-t)/6e4);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' hr ago'};
 $('set').onsubmit=e=>e.preventDefault();
-async function tick(){try{const r=await fetch('/api/state');S=await r.json();missed=0;if(!version)version=S.version;else if(version!==S.version)return location.reload();draw()}catch{if(++missed>2){$('warn').hidden=false;$('warn').textContent='Lost the connection to the server'}}setTimeout(tick,S&&S.demo?2000:5000)}
+async function tick(){try{S=await ask('/api/state');missed=0;if(!version)version=S.version;else if(version!==S.version)return location.reload();draw()}catch{if(++missed>2){$('warn').hidden=false;$('warn').textContent='Lost the connection to the server'}}setTimeout(tick,S?.next??(S?.demo?2000:5000))}
 // Move the planes with the view while it's being resized, without the usual glide.
 let settle;const redraw=()=>{if(!S)return;document.body.classList.add('still');draw();clearTimeout(settle);settle=setTimeout(()=>document.body.classList.remove('still'),150)};
 const setSplit=n=>document.documentElement.style.setProperty('--split',n);
