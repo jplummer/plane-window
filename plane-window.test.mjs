@@ -244,3 +244,9 @@ test('the spare plane feed is used for a minute at a time', () => {
   assert.equal(whichFeed(1, 1000, 31000), 1);
   assert.equal(whichFeed(1, 1000, 61000), 0);
 });
+
+test('a height is never shown as below zero', () => {
+  const source = fs.readFileSync(new URL('plane-window.mjs', import.meta.url), 'utf8');
+  const ft = new Function(source.match(/const ft=.*/)[0] + ';return ft')();
+  assert.deepEqual([-240, -20, 30, 60, 1340, 17400].map(n => ft(n).toLocaleString('en-US')), ['0', '0', '0', '100', '1,300', '17,000']);
+});

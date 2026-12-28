@@ -661,7 +661,9 @@ const MAXEL=60,yOf=el=>(1-(Math.sqrt(Math.min(MAXEL,Math.max(0,el))+.25)-.5)/(Ma
 let lined=false;
 const xOf=off=>{const w=S.settings.width,rad=Math.PI/180;
  return (lined&&w<=150?Math.tan(off*rad)/Math.tan(w/2*rad)/2+.5:off/w+.5)*sky.clientWidth};
-const mi=n=>n<10?Math.round(n):Math.round(n/5)*5,ft=n=>n<5000?Math.round(n/100)*100:Math.round(n/1000)*1000;
+const mi=n=>n<10?Math.round(n):Math.round(n/5)*5;
+// Never below zero: a plane on a runway can read a little under it.
+const ft=n=>n<50?0:n<5000?Math.round(n/100)*100:Math.round(n/1000)*1000;
 const num=n=>n.toLocaleString('en-US');
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 function doing(p){const r=p.route,pass=p.overMin==null?'passing by':'passing over'+(p.overMin?' in about '+p.overMin+' min':'');
