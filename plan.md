@@ -36,7 +36,7 @@ What makes that hard:
 
 ## Open tasks
 
-- [ ] Replay for jonplummer.com: record an hour over Salt Lake City in daylight, build the replay from it, and check how it looks.
+- [ ] Replay for jonplummer.com: Jon to watch the hour recorded over Salt Lake City on 2026-12-28 (5:05 to 6:04 pm there, day turning to night), and say what to change. Then save the finished page in `replay/`.
 - [ ] Replay, next: put it on a /sides/ page in the jonplummer-11ty repo, with a write-up.
 - [ ] Set the direction on an iPhone by tapping the map, then compare it with a direction worked out some other way. Within about 5° is good enough for other people to use.
 - [ ] Setup, next: look up an address when a photo has no location.
@@ -163,6 +163,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-28: Record an hour of real traffic for the replay, and show its cloud height.
 - [x] 2026-12-28: Give about 45 more aircraft types their everyday names, and shorten "United Parcel Service" and two others.
 - [x] 2026-12-28: Never show a height below zero ("-0 ft").
 - [x] 2026-12-28: Check that enough requests are left before recording.
