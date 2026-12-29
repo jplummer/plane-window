@@ -36,7 +36,7 @@ What makes that hard:
 
 ## Open tasks
 
-- [ ] Replay, next: put it on a /sides/ page in the jonplummer-11ty repo, with a write-up. Say beside it that it's a recording from Salt Lake City on 2026-12-28.
+- [ ] Replay, next: Jon to rework the draft page in the jonplummer-11ty repo (`src/sides/plane-window.md`, marked as a draft), then publish it. The demo there is a copy of `replay/`, so copy it again after a rebuild.
 - [ ] Set the direction on an iPhone by tapping the map, then compare it with a direction worked out some other way. Within about 5° is good enough for other people to use.
 - [ ] Setup, next: look up an address when a photo has no location.
 - [ ] Setup, next: say what to expect, and choose the starting split, from a table of how busy the sky is.
@@ -164,6 +164,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-28: Keep the replay the right size inside another page.
 - [x] 2026-12-28: Save the finished replay in `replay/`.
 - [x] 2026-12-28: Start the replay's count from the day's real traffic since midnight: 658 planes by 5:05 pm.
 - [x] 2026-12-28: Draw the Diamond DA20 as a small plane, not a small jet.
