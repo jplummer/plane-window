@@ -125,7 +125,15 @@ const TYPES = { E75L: 'Embraer E175', E75S: 'Embraer E175', E170: 'Embraer E170'
   BCS1: 'Airbus A220-100', BCS3: 'Airbus A220-300', DH8D: 'Dash 8 Q400', AT72: 'ATR 72', C172: 'Cessna 172', C152: 'Cessna 152',
   C182: 'Cessna 182', C208: 'Cessna Caravan', P28A: 'Piper Cherokee', PA44: 'Piper Seminole', SR22: 'Cirrus SR22', SR20: 'Cirrus SR20',
   BE36: 'Beechcraft Bonanza', PC12: 'Pilatus PC-12', B763: 'Boeing 767-300', B752: 'Boeing 757-200', CL35: 'Challenger 350',
-  EC35: 'Airbus EC135 helicopter', B407: 'Bell 407 helicopter' };
+  A332: 'Airbus A330-200', A333: 'Airbus A330-300', AT75: 'ATR 72', BE20: 'King Air 200', BE30: 'King Air 300', BE40: 'Beechjet 400',
+  C150: 'Cessna 150', C72R: 'Cessna Cutlass RG', C82T: 'Cessna Turbo Skylane RG', T210: 'Cessna Turbo Centurion', C421: 'Cessna 421', COL4: 'Cessna 400',
+  C25C: 'Citation CJ4', C560: 'Citation Ultra', C680: 'Citation Sovereign', C68A: 'Citation Latitude', C700: 'Citation Longitude',
+  CL60: 'Challenger 600', E35L: 'Embraer Legacy', E545: 'Embraer Praetor 500', E550: 'Embraer Praetor 600', F2TH: 'Falcon 2000', GALX: 'Gulfstream G200',
+  GLF4: 'Gulfstream IV', GLF5: 'Gulfstream V', GLF6: 'Gulfstream G650', PC24: 'Pilatus PC-24', PRM1: 'Premier I', SF50: 'Cirrus Vision Jet',
+  S22T: 'Cirrus SR22T', DA40: 'Diamond DA40', DV20: 'Diamond DA20', M20P: 'Mooney M20', PA22: 'Piper PA-22', PA46: 'Piper PA-46', TBM7: 'TBM 700',
+  CC19: 'CubCrafters XCub', CRUZ: 'PS-28 Cruiser', ECHO: 'Tecnam Echo', RS20: 'Rans Raven', SVNH: 'Savannah',
+  EC35: 'Airbus EC135 helicopter', EC30: 'Airbus EC130 helicopter', EC45: 'Airbus EC145 helicopter', AS50: 'AStar helicopter', A109: 'AW109 helicopter',
+  B407: 'Bell 407 helicopter', R22: 'Robinson R22 helicopter', R44: 'Robinson R44 helicopter', H60: 'Black Hawk helicopter', H64: 'Apache helicopter' };
 const title = s => s.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
 export const typeName = a => TYPES[a.t] || (a.desc ? title(a.desc) : a.t) || (a.category === 'A7' ? 'Helicopter' : a.category === 'A1' ? 'Small plane' : 'Unknown type');
 const isLight = a => a.category === 'A1' || /^(C1[0-9]{2}|P28|PA\d|SR2|DA\d|BE3)/.test(a.t || '');
@@ -136,7 +144,7 @@ export function kindOf(a) {
   if (/^(B74|A38|A34|C17$|C5M|B52)/.test(t)) return 'quad';
   if (/^(B7[678]|A3[035]|MD11|DC10|IL9|K35|KC)/.test(t)) return 'wide';
   if (/^(DH8|AT[4-7]|C208|PC12|PC6|BE20|BE9|B190|B350|BE30|SW[34]|TBM|C130|C30J|P46T|E120|SF34)/.test(t)) return 'turboprop';
-  if (/^(CRJ|CL[36]|GL[EF5-7]|GLEX|GA[4-8]C|LJ|C25|C5[0-9]|C6[58]|C7[05]|E13|E14|E35L|E5[045]|FA|F2TH|F900|H25|PC24|BE40|HDJT|EA50|MD8|MD9|B71)/.test(t)) return 'rearjet';
+  if (/^(CRJ|CL[36]|GL[EF5-7]|GLEX|GA[4-8]C|LJ|C25|C5[0-9]|C6[58]|C7[05]|E13|E14|E35L|E5[045]|FA|F2TH|F900|H25|PC24|BE40|HDJT|EA50|GALX|PRM1|SF50|MD8|MD9|B71)/.test(t)) return 'rearjet';
   if (isLight(a)) return 'light';
   return a.category === 'A2' && !isAirline(a.flight) ? 'rearjet' : 'jet';
 }
@@ -147,6 +155,7 @@ export function lengthOf(a) {
   if (/^(E17|E75|CRJ)/.test(t)) return 104;
   if (/^(B39M|B739|A321|A21N|B75)/.test(t)) return 145;
   if (/^(DH8D|AT7)/.test(t)) return 100;
+  if (/^(PRM1|SF50)/.test(t)) return 40;
   return LENGTHS[kindOf(a)];
 }
 // How wide to draw a plane in the window, in pixels. Slant is the straight line from you to the plane, in miles.
@@ -155,7 +164,8 @@ export function drawnSize(length, slant) {
   return Math.round(Math.min(68, Math.max(15, 8.5 * Math.sqrt(length / Math.max(slant, 0.1)))));
 }
 const isAirline = cs => /^[A-Z]{3}\d/.test(cs || '');
-const shortAirline = n => n.replace(/ (Air Lines|Airlines|Airways|Air)$/i, m => /^ air$/i.test(m) ? m : '');
+const SHORT = { 'United Parcel Service': 'UPS', 'FedEx Express': 'FedEx', 'Jetall Holdings': 'Jetall' };
+export const shortAirline = n => SHORT[n] || n.replace(/ (Air Lines|Airlines|Airways|Air)$/i, m => /^ air$/i.test(m) ? m : '');
 
 // ---------- working out what a plane is doing ----------
 const memory = new Map();   // hex -> { phase, airport, seen, inWindow }

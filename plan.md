@@ -163,6 +163,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-28: Give about 45 more aircraft types their everyday names, and shorten "United Parcel Service" and two others.
 - [x] 2026-12-28: Never show a height below zero ("-0 ft").
 - [x] 2026-12-28: Check that enough requests are left before recording.
 - [x] 2026-12-28: Go back to adsb.fi after a minute on adsb.lol. Before this, one failure kept the page on adsb.lol until its 500 requests a day ran out.

@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, whichFeed, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff, bearing, kindOf, drawnSize } from './plane-window.mjs';
+import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, whichFeed, shortAirline, typeName, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff, bearing, kindOf, drawnSize } from './plane-window.mjs';
 import { readPhoto, toWorld, toPlace, headingTo, spanOf } from './setup.mjs';
 import { standouts, boxAround } from './landmarks.mjs';
 
@@ -249,4 +249,12 @@ test('a height is never shown as below zero', () => {
   const source = fs.readFileSync(new URL('plane-window.mjs', import.meta.url), 'utf8');
   const ft = new Function(source.match(/const ft=.*/)[0] + ';return ft')();
   assert.deepEqual([-240, -20, 30, 60, 1340, 17400].map(n => ft(n).toLocaleString('en-US')), ['0', '0', '0', '100', '1,300', '17,000']);
+});
+
+test('names are the ones people use', () => {
+  assert.equal(shortAirline('United Parcel Service'), 'UPS');
+  assert.equal(shortAirline('Delta Air Lines'), 'Delta');
+  assert.equal(typeName({ t: 'C82T' }), 'Cessna Turbo Skylane RG');
+  assert.equal(kindOf({ t: 'H60' }), 'heli');
+  assert.equal(kindOf({ t: 'SF50', category: 'A1' }), 'rearjet');
 });
