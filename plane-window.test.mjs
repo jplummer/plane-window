@@ -299,3 +299,10 @@ test('the day before a recording is filled in between the points its history kee
   assert.equal(rows[1].ac[0].category, 'A3');
   assert.equal(snapshots([points], 1120e3, 1140e3, 20e3)[0].ac.length, 0);   // lost for over a minute
 });
+
+test('the count for the day says what a person could have seen', () => {
+  const source = fs.readFileSync(new URL('plane-window.mjs', import.meta.url), 'utf8');
+  const tallied = new Function(source.match(/const num=.*/)[0] + source.match(/const tallied=.*/)[0] + 'return tallied')();
+  assert.equal(tallied({ spottable: 1468, overhead: 30 }), 'Today: 1,468 planes you could have seen from here, and 30 that flew over.');
+  assert.equal(tallied({ spottable: 1, overhead: 0 }), 'Today: 1 plane you could have seen from here, and 0 that flew over.');
+});

@@ -74,6 +74,7 @@ What makes that hard:
 
 ## Settled
 
+- 2026-12-28: The count for the day says only what a person could have seen: "Today: 468 planes you could have seen from here, and 30 that flew over." Counts of planes crossing, and of repeat crossings, made people wonder why the numbers were what they were. The log still keeps every crossing.
 - 2026-12-28: With more than 12 planes on the map, small planes and helicopters you can't see lose their labels and keep their shapes, until there are fewer than 10. Over Salt Lake City that cut the labels on the map from about 28 to 8. Tapping one brings its label back. One flying over the house keeps its label. An "Unknown type" never gets one. A switch for hiding kinds of aircraft was considered and can wait.
 - 2026-12-27: There's no home airport to set or choose. Whether to show one city or two is decided plane by plane. A plane using the only airport with airline service on the map shows just its other end ("from Dallas"). Where there are several, name both ends ("Dallas to BUR"). Anything passing by shows both cities.
 - 2026-12-27: Visitors to jonplummer.com get a recording of real traffic, seen from the demo's viewpoint in Salt Lake City. It needs no server. Live planes would need one, and adsb.fi's terms say personal use only. The replay looks and reads exactly like the live page (2026-12-28), and its count for the day climbs as planes cross. The count starts from what the window would have seen since midnight. So the page around it has to say it's a recording, and when it was made. It keeps its landscape shape on a phone, since the frame will be landscape. Tail numbers of private planes stay out of it.
@@ -164,6 +165,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-28: Cut the count for the day to one plain sentence.
 - [x] 2026-12-28: Keep the replay the right size inside another page.
 - [x] 2026-12-28: Save the finished replay in `replay/`.
 - [x] 2026-12-28: Start the replay's count from the day's real traffic since midnight: 658 planes by 5:05 pm.
