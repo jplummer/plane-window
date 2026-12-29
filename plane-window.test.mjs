@@ -221,7 +221,7 @@ test('a replay keeps the statistics and leaves out what would identify an owner'
   assert.doesNotMatch(text, /N555XX|N101XX|abc123|def456/);
   assert.equal(data.frames.length, 4);
   assert.equal(data.frames[0].weather.ceiling, 8000);
-  assert.equal(data.same.tally.crossed, 2);
+  assert.deepEqual([data.frames[0], data.frames.at(-1)].map(f => f.tally.crossed), [0, 2]);
   assert.deepEqual(data.frames[0].planes.map(p => p.name).sort(), ['Cessna 172', 'TST101']);
 });
 
@@ -268,4 +268,18 @@ test('a nameless plane right beside a named one is left out as a double', () => 
   assert.equal(isDouble({ ...unknown, msl: 6600 }, [named]), false);
   assert.equal(isDouble({ ...unknown, lat: 40.795 }, [named]), false);
   assert.equal(isDouble(unknown, [{ ...unknown, lat: 40.785 }]), false);
+});
+
+test('in a crowd, only small planes you cannot see lose their labels', () => {
+  const source = fs.readFileSync(new URL('plane-window.mjs', import.meta.url), 'utf8');
+  const code = source.slice(source.indexOf('const isCrowd='), source.indexOf('function best()'));
+  const { isCrowd, labeled } = new Function('n', code + 'crowded=isCrowd(n,false);return {isCrowd,labeled}')(13);
+  const small = { hex: 'a', light: true, visible: false, overhead: false };
+  assert.equal(labeled(small), false);
+  assert.equal(labeled(small, { hex: 'a' }), true);
+  assert.equal(labeled({ ...small, visible: true }), true);
+  assert.equal(labeled({ ...small, overhead: true }), true);
+  assert.equal(labeled({ ...small, light: false }), true);
+  assert.equal(labeled({ ...small, light: false, visible: true, name: 'Unknown type' }), false);
+  assert.deepEqual([isCrowd(12, false), isCrowd(13, false), isCrowd(10, true), isCrowd(9, true)], [false, true, true, false]);
 });

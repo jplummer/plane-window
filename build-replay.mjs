@@ -34,9 +34,8 @@ const data = {
   length: last.now - first.now + every * 1000,
   every,
   hills,
-  same: { settings: first.settings, airports: first.airports, version: 'replay', hasHills: !!hills, tally: last.tally, error: null,
-    recorded: `Recorded over Salt Lake City, ${new Date(first.now).toLocaleDateString('en-US', { ...zone, month: 'long', day: 'numeric', year: 'numeric' })}, ${time(first.now)} to ${time(last.now)}` },
-  frames: frames.map(f => ({ now: f.now, updated: f.updated, night: f.night, weather: f.weather && { ceiling: f.weather.ceiling, lid: f.weather.lid }, planes: f.planes.map(plane),
+  same: { settings: first.settings, airports: first.airports, version: 'replay', hasHills: !!hills, error: null },
+  frames: frames.map(f => ({ now: f.now, updated: f.updated, night: f.night, tally: f.tally, weather: f.weather && { ceiling: f.weather.ceiling, lid: f.weather.lid }, planes: f.planes.map(plane),
     lastSeen: f.lastSeen && { ...f.lastSeen, route: cities(f.lastSeen.route) },
     flyover: f.flyover && { ...plane(f.flyover), at: f.flyover.at, over: f.flyover.over } })),
 };
@@ -71,5 +70,5 @@ fs.writeFileSync(path.join(out, 'index.html'), frame);
 fs.writeFileSync(path.join(out, 'page.html'), page.replace('<script>', '<script src="replay.js"></script><script>'));
 fs.writeFileSync(path.join(out, 'replay.js'), player);
 fs.writeFileSync(path.join(out, 'replay.json'), JSON.stringify(data));
-console.log(`${frames.length} frames, ${ids.size} planes, ${data.same.recorded}\n${JSON.stringify(last.tally)}\n${out}`);
+console.log(`${frames.length} frames, ${ids.size} planes, ${new Date(first.now).toLocaleDateString('en-US', { ...zone, month: 'long', day: 'numeric', year: 'numeric' })}, ${time(first.now)} to ${time(last.now)}\n${JSON.stringify(last.tally)}\n${out}`);
 process.exit(0);

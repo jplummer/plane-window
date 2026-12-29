@@ -37,7 +37,7 @@ What makes that hard:
 ## Open tasks
 
 - [ ] Replay for jonplummer.com: Jon to watch the hour recorded over Salt Lake City on 2026-12-28 (5:05 to 6:04 pm there, day turning to night), and say what to change. Then save the finished page in `replay/`.
-- [ ] Replay, next: put it on a /sides/ page in the jonplummer-11ty repo, with a write-up.
+- [ ] Replay, next: put it on a /sides/ page in the jonplummer-11ty repo, with a write-up. Say beside it that it's a recording from Salt Lake City on 2026-12-28.
 - [ ] Set the direction on an iPhone by tapping the map, then compare it with a direction worked out some other way. Within about 5° is good enough for other people to use.
 - [ ] Setup, next: look up an address when a photo has no location.
 - [ ] Setup, next: say what to expect, and choose the starting split, from a table of how busy the sky is.
@@ -75,10 +75,11 @@ What makes that hard:
 
 ## Settled
 
+- 2026-12-28: With more than 12 planes on the map, small planes and helicopters you can't see lose their labels and keep their shapes, until there are fewer than 10. Over Salt Lake City that cut the labels on the map from about 28 to 8. Tapping one brings its label back. One flying over the house keeps its label. An "Unknown type" never gets one. A switch for hiding kinds of aircraft was considered and can wait.
 - 2026-12-27: There's no home airport to set or choose. Whether to show one city or two is decided plane by plane. A plane using the only airport with airline service on the map shows just its other end ("from Dallas"). Where there are several, name both ends ("Dallas to BUR"). Anything passing by shows both cities.
-- 2026-12-27: Visitors to jonplummer.com get a recording of real traffic, seen from the demo's viewpoint in Salt Lake City, and labeled as one. It needs no server. Live planes would need one, and adsb.fi's terms say personal use only. The statistics cover the hour recorded. It keeps its landscape shape on a phone, since the frame will be landscape. Tail numbers of private planes stay out of it.
+- 2026-12-27: Visitors to jonplummer.com get a recording of real traffic, seen from the demo's viewpoint in Salt Lake City. It needs no server. Live planes would need one, and adsb.fi's terms say personal use only. The replay looks and reads exactly like the live page (2026-12-28), and its count for the day climbs as planes cross. So the page around it has to say it's a recording, and when it was made. It keeps its landscape shape on a phone, since the frame will be landscape. Tail numbers of private planes stay out of it.
 - 2026-12-26: Four tones at most, with no see-through colors, so the design can move to a four-tone e-ink screen.
-- 2026-12-27: One rule for planes in both views: solid if you should be able to see it from this window, dark grey if not. That includes planes off to the side or behind you, even one right over the house. Never remove a hidden plane, and keep its name clear. Tapping one in the window's direction says why you can't see it. If the grey is hard to tell apart, or a screen can't show it, switch to outlines in both views. Stripes, and small hills or clouds in front of the plane, were tried and dropped.
+- 2026-12-27: One rule for planes in both views: solid if you should be able to see it from this window, dark grey if not. That includes planes off to the side or behind you, even one right over the house. Never remove a hidden plane, and keep its name clear (except in a crowd, see 2026-12-28). Tapping one in the window's direction says why you can't see it. If the grey is hard to tell apart, or a screen can't show it, switch to outlines in both views. Stripes, and small hills or clouds in front of the plane, were tried and dropped.
 - 2026-12-26: Show the cloud base as solid grey starting above the map's 5-mile ring, with thin lines above the 10- and 20-mile rings. A low base brings the grey down to the horizon.
 - 2026-12-26: Draw our own aircraft. The sets found were GPL or noncommercial, which don't fit this repo's MIT license, or a few loose drawings in different styles. At equal size, bigger aircraft should look heavier, and every engine should touch the plane.
 - 2026-12-26: Draw planes in the window by their length and their straight-line distance, height included. True scale would leave most of them as specks, so size follows the square root: four times as far looks half as big.
@@ -163,6 +164,8 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-28: Drop some labels when it's crowded, and always for an "Unknown type".
+- [x] 2026-12-28: Make the replay read exactly like the live page.
 - [x] 2026-12-28: Leave out an "Unknown type" within 0.6 miles and 500 feet of a named plane. It's usually ground radar seeing the same one.
 - [x] 2026-12-28: Make the replay's margins follow the day and night colors.
 - [x] 2026-12-28: Record an hour of real traffic for the replay, and show its cloud height.

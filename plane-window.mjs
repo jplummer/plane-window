@@ -691,6 +691,11 @@ function caption(p){const r=p.route;if(!r)return '';
  if(p.phase==='arriving')return plain?'from '+r.origin.city:r.origin.city+' to '+p.at;
  if(p.phase==='departing')return plain?'to '+r.destination.city:p.at+' to '+r.destination.city;
  return r.origin.city+' to '+r.destination.city}
+// In a crowd, small planes and helicopters you can't see keep their shapes and lose their labels. Tapping one brings its label back.
+// It takes more than 12 planes to start and fewer than 10 to stop, so labels don't flicker at the limit.
+const isCrowd=(n,was)=>n>(was?9:12);let crowded=false;
+// "Unknown type" is never worth a label. The headline still says it.
+const labeled=(p,f)=>p.name!=='Unknown type'&&(!crowded||!p.light||p.visible||p.overhead||p.hex===f?.hex);
 function best(){const v=S.planes.filter(p=>p.visible);
  // A plane right over the house beats anything in the window, during and for a few minutes after.
  const o=S.flyover;if(o){const live=S.planes.find(p=>p.hex===o.hex);return o.over?live||o:{...(live||o),flewOver:o,gone:!live}}
@@ -769,8 +774,8 @@ function drawMap(f){
   const turn=(p.track-S.settings.facing)*rad;
   e.querySelector('g').setAttribute('transform','rotate('+Math.atan2(Math.sin(turn),Math.cos(turn)*flat)/rad+' 24 24)');
   e.classList.toggle('unseen',!p.visible);e.classList.toggle('on',p.hex===f?.hex);e.classList.toggle('flip',x>w-170);
-  const b=e.querySelector('b');b.textContent=p.name;
-  for(const line of [caption(p),num(ft(p.agl))+' ft'+(p.vr>300?' \u2191':p.vr<-300?' \u2193':'')])if(line)b.append(el('i',line));
+  const b=e.querySelector('b'),say=labeled(p,f);b.textContent=say?p.name:'';
+  if(say)for(const line of [caption(p),num(ft(p.agl))+' ft'+(p.vr>300?' \u2191':p.vr<-300?' \u2193':'')])if(line)b.append(el('i',line));
   e.setAttribute('aria-label',p.name+', '+KIND[p.kind].toLowerCase()+', '+doing(p)+', '+(p.inWindow?'in the window\u2019s view':side(p)))}
  for(const h in blips)if(!keep[h]){blips[h].remove();delete blips[h]}}
 function draw(){
@@ -779,7 +784,7 @@ function draw(){
  for(const d of [5,15,30]){const r=el('div',d+'\u00b0 up','rule');r.style.top=yOf(d)+'px';sky.prepend(r)}
  if(S.weather)sky.prepend(el('div',S.weather.ceiling!=null?'Cloud base '+num(S.weather.ceiling)+' ft':'No cloud ceiling','ceil'));
  getHills();drawHills();drawClouds();
- const f=pick(),keep={};
+ const f=pick(),keep={};crowded=isCrowd(S.planes.length,crowded);
  const shown=S.planes.filter(p=>p.inWindow).sort((a,b)=>(b.hex===f?.hex)-(a.hex===f?.hex)||b.visible-a.visible);
  const depth=[...shown].sort((a,b)=>b.slant-a.slant);
  for(const p of shown){keep[p.hex]=1;let e=els[p.hex];
@@ -793,7 +798,7 @@ function draw(){
   e.classList.toggle('on',p.hex===f?.hex);
   const cap=caption(p),wide=Math.max(p.name.length*9,cap.length*7)+16,edge=x<wide/2?'L':x>sky.clientWidth-wide/2?'R':'';
   e.classList.toggle('edgeL',edge==='L');e.classList.toggle('edgeR',edge==='R');
-  const b=e.querySelector('b');b.textContent=p.name;if(cap)b.append(el('i',cap));
+  const b=e.querySelector('b'),say=labeled(p,f);b.textContent=say?p.name:'';if(say&&cap)b.append(el('i',cap));
   e.setAttribute('aria-label',p.name+', '+doing(p)+(p.visible?'':p.hill?', behind the hills':p.low?', too low to see':p.cloud?', above the clouds':', probably too far to see'))}
  for(const h in els)if(!keep[h]){els[h].remove();delete els[h]}
  const marks=$('marks');marks.textContent='';
@@ -813,9 +818,9 @@ function draw(){
    (next.phase==='arriving'?', landing '+(S.airports.filter(a=>a.served).length>1?'at '+next.at+' ':'')+'in about '+next.etaMin:', passing over in about '+next.overMin)+' min';
   const l=S.lastSeen;$('how').textContent=l?'Last: '+l.name+(l.route?', '+l.route.origin.city+' to '+l.route.destination.city:'')+', '+ago(l.at):''}
  drawMap(f);
- const t=S.tally;$('count').textContent=(S.recorded?'In that time: ':'Today: ')+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window'+(t.crossings>t.crossed?', '+t.crossings+' times in all':'')+'. '+t.spottable+(t.spottable===1?' was':' were')+' easy to spot, and '+t.overhead+' flew over.';
- const stale=S.updated&&S.now-S.updated>45000,w=$('warn');w.hidden=!(S.recorded||S.demo||stale||(S.error&&!S.updated));
- w.textContent=S.recorded||(S.demo?'Demo: these planes are made up':stale?'No fresh data for '+Math.round((S.now-S.updated)/1000)+' seconds':'Can\u2019t reach the plane feeds. Trying again.');}
+ const t=S.tally;$('count').textContent='Today: '+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window'+(t.crossings>t.crossed?', '+t.crossings+' times in all':'')+'. '+t.spottable+(t.spottable===1?' was':' were')+' easy to spot, and '+t.overhead+' flew over.';
+ const stale=S.updated&&S.now-S.updated>45000,w=$('warn');w.hidden=!(S.demo||stale||(S.error&&!S.updated));
+ w.textContent=S.demo?'Demo: these planes are made up':stale?'No fresh data for '+Math.round((S.now-S.updated)/1000)+' seconds':'Can\u2019t reach the plane feeds. Trying again.';}
 const ago=t=>{const m=Math.round((S.now-t)/6e4);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' hr ago'};
 $('set').onsubmit=e=>e.preventDefault();
 async function tick(){try{S=await ask('/api/state');missed=0;if(!version)version=S.version;else if(version!==S.version)return location.reload();draw()}catch{if(++missed>2){$('warn').hidden=false;$('warn').textContent='Lost the connection to the server'}}setTimeout(tick,S?.next??(S?.demo?2000:5000))}
