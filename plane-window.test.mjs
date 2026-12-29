@@ -7,6 +7,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, whichFeed, shortAirline, typeName, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff, bearing, kindOf, drawnSize, isDouble } from './plane-window.mjs';
+import { pointsNear, snapshots } from './history.mjs';
 import { readPhoto, toWorld, toPlace, headingTo, spanOf } from './setup.mjs';
 import { standouts, boxAround } from './landmarks.mjs';
 
@@ -283,4 +284,18 @@ test('in a crowd, only small planes you cannot see lose their labels', () => {
   assert.equal(labeled({ ...small, light: false }), true);
   assert.equal(labeled({ ...small, light: false, visible: true, name: 'Unknown type' }), false);
   assert.deepEqual([isCrowd(12, false), isCrowd(13, false), isCrowd(10, true), isCrowd(9, true)], [false, true, true, false]);
+});
+
+test('the day before a recording is filled in between the points its history keeps', () => {
+  const trace = { icao: 'abc123', r: 'N1', t: 'A320', timestamp: 1000, trace: [
+    [0, 40.7, -111.9, 5000, 200, 0, 0, 0, { flight: 'TST101', category: 'A3' }, 'adsb_icao', 5200],
+    [40, 40.8, -111.9, 7000, 200, 0, 0, 0, null, 'adsb_icao', 7200],
+    [400, 45, -111.9, 9000, 200, 0, 0, 0, null, 'adsb_icao', 9200]] };
+  const points = pointsNear(trace, { lat: 40.75, lon: -111.9 }, 0, 9e9);
+  assert.equal(points.length, 2);                                  // the third is far away
+  const rows = snapshots([points], 1000e3, 1120e3, 20e3);
+  assert.deepEqual(rows.map(r => r.ac.length), [1, 1, 1, 1, 1, 1]);
+  assert.equal(rows[1].ac[0].alt_baro, 6000);
+  assert.equal(rows[1].ac[0].category, 'A3');
+  assert.equal(snapshots([points], 1120e3, 1140e3, 20e3)[0].ac.length, 0);   // lost for over a minute
 });

@@ -38,6 +38,8 @@ Run `npm run dev`. When you save a change to the code, the server restarts and a
 
 `node record.mjs` records an hour of real traffic at the demo's viewpoint. `node build-replay.mjs recordings/<file>` turns that into a page that any web host can serve, with nothing running behind it. Private planes' tail numbers stay out of the page. Recordings come from [adsb.lol](https://adsb.lol), whose data is under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) license, so keep the credit. An hour takes 300 of the 500 requests it allows in a day.
 
+Without more help, the count for the day starts at zero when the recording does. To start it from midnight, download [adsb.lol's history](https://github.com/adsblol/globe_history_2026/releases) for that day (about 3.4 GB, out the following evening) and run `history.mjs`. The top of that file says how.
+
 ## Keep your location private
 
 The plane feeds never receive your location. They get the airport's, or a point rounded to a quarter of a degree.

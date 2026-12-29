@@ -818,7 +818,7 @@ function draw(){
    (next.phase==='arriving'?', landing '+(S.airports.filter(a=>a.served).length>1?'at '+next.at+' ':'')+'in about '+next.etaMin:', passing over in about '+next.overMin)+' min';
   const l=S.lastSeen;$('how').textContent=l?'Last: '+l.name+(l.route?', '+l.route.origin.city+' to '+l.route.destination.city:'')+', '+ago(l.at):''}
  drawMap(f);
- const t=S.tally;$('count').textContent='Today: '+t.crossed+(t.crossed===1?' plane':' planes')+' crossed the window'+(t.crossings>t.crossed?', '+t.crossings+' times in all':'')+'. '+t.spottable+(t.spottable===1?' was':' were')+' easy to spot, and '+t.overhead+' flew over.';
+ const t=S.tally;$('count').textContent='Today: '+num(t.crossed)+(t.crossed===1?' plane':' planes')+' crossed the window'+(t.crossings>t.crossed?', '+num(t.crossings)+' times in all':'')+'. '+t.spottable+(t.spottable===1?' was':' were')+' easy to spot, and '+t.overhead+' flew over.';
  const stale=S.updated&&S.now-S.updated>45000,w=$('warn');w.hidden=!(S.demo||stale||(S.error&&!S.updated));
  w.textContent=S.demo?'Demo: these planes are made up':stale?'No fresh data for '+Math.round((S.now-S.updated)/1000)+' seconds':'Can\u2019t reach the plane feeds. Trying again.';}
 const ago=t=>{const m=Math.round((S.now-t)/6e4);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' hr ago'};

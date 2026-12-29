@@ -77,7 +77,7 @@ What makes that hard:
 
 - 2026-12-28: With more than 12 planes on the map, small planes and helicopters you can't see lose their labels and keep their shapes, until there are fewer than 10. Over Salt Lake City that cut the labels on the map from about 28 to 8. Tapping one brings its label back. One flying over the house keeps its label. An "Unknown type" never gets one. A switch for hiding kinds of aircraft was considered and can wait.
 - 2026-12-27: There's no home airport to set or choose. Whether to show one city or two is decided plane by plane. A plane using the only airport with airline service on the map shows just its other end ("from Dallas"). Where there are several, name both ends ("Dallas to BUR"). Anything passing by shows both cities.
-- 2026-12-27: Visitors to jonplummer.com get a recording of real traffic, seen from the demo's viewpoint in Salt Lake City. It needs no server. Live planes would need one, and adsb.fi's terms say personal use only. The replay looks and reads exactly like the live page (2026-12-28), and its count for the day climbs as planes cross. So the page around it has to say it's a recording, and when it was made. It keeps its landscape shape on a phone, since the frame will be landscape. Tail numbers of private planes stay out of it.
+- 2026-12-27: Visitors to jonplummer.com get a recording of real traffic, seen from the demo's viewpoint in Salt Lake City. It needs no server. Live planes would need one, and adsb.fi's terms say personal use only. The replay looks and reads exactly like the live page (2026-12-28), and its count for the day climbs as planes cross. The count starts from what the window would have seen since midnight. So the page around it has to say it's a recording, and when it was made. It keeps its landscape shape on a phone, since the frame will be landscape. Tail numbers of private planes stay out of it.
 - 2026-12-26: Four tones at most, with no see-through colors, so the design can move to a four-tone e-ink screen.
 - 2026-12-27: One rule for planes in both views: solid if you should be able to see it from this window, dark grey if not. That includes planes off to the side or behind you, even one right over the house. Never remove a hidden plane, and keep its name clear (except in a crowd, see 2026-12-28). Tapping one in the window's direction says why you can't see it. If the grey is hard to tell apart, or a screen can't show it, switch to outlines in both views. Stripes, and small hills or clouds in front of the plane, were tried and dropped.
 - 2026-12-26: Show the cloud base as solid grey starting above the map's 5-mile ring, with thin lines above the 10- and 20-mile rings. A low base brings the grey down to the horizon.
@@ -150,6 +150,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 - `record.mjs` saves what adsb.lol sends, plus weather and routes, to `recordings/`. Git ignores that folder, since it holds tail numbers. It won't start unless adsb.lol has enough requests left for the whole recording. adsb.lol's data is under the ODbL license, so credit it.
 - `build-replay.mjs` runs a recording through the same code as live planes and writes a page to `replay/` that any web host can serve. It reuses the live page as is, so a design change only needs a rebuild.
+- `history.mjs` works out the day before a recording, from adsb.lol's history and that day's weather reports, so the count starts from midnight. The history is one file for the whole world (3.4 GB for 2026-12-28), and keeps fewer points per plane than the live feed sends. Thinning the recorded hour to a point a minute changed its count from 97 planes to 95. The history stops at midnight UTC, so the 5 minutes before this recording are missing.
 - `index.html` scales the page to fit. `page.html` is the page. Visitors land partway through, by the clock, and it repeats.
 
 ### Files it creates
@@ -164,6 +165,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-28: Start the replay's count from the day's real traffic since midnight: 658 planes by 5:05 pm.
 - [x] 2026-12-28: Draw the Diamond DA20 as a small plane, not a small jet.
 - [x] 2026-12-28: Drop some labels when it's crowded, and always for an "Unknown type".
 - [x] 2026-12-28: Make the replay read exactly like the live page.

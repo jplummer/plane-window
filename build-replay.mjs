@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Turns a recording from record.mjs into a page that needs no server, in replay/.
 //   node build-replay.mjs recordings/SLC-….jsonl [folder]
+// If history.mjs has filled in the day before it, the count for the day starts from there.
 // Tail numbers, small planes' call signs, and the feed's plane ids stay behind, since they lead to owners' names.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,15 +10,18 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const [file, out = path.join(HERE, 'replay')] = process.argv.slice(2);
 if (!file) { console.error('Which recording? Try: node build-replay.mjs recordings/….jsonl'); process.exit(1); }
+process.env.TZ = 'America/Denver';      // the day starts at midnight there
 process.argv = [...process.argv.slice(0, 2), '--demo'];      // the demo's viewpoint, never your own
 const { replay } = await import('./plane-window.mjs');
-const rows = fs.readFileSync(file, 'utf8').trim().split('\n').map(l => JSON.parse(l));
-const { every } = rows[0];
+const read = f => fs.readFileSync(f, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+const earlier = file.replace(/\.jsonl$/, '-before.jsonl'), rows = read(file), before = fs.existsSync(earlier) ? read(earlier) : [];
+const { every, at: start } = rows[0];
 
 const realNow = Date.now;
 let clock = realNow();
 Date.now = () => clock;
-const { frames, hills, page } = await replay(rows, t => { clock = t; });
+const { frames: all, hills, page } = await replay([...before, ...rows], t => { clock = t; });
+const frames = all.filter(f => f.now >= start);
 Date.now = realNow;
 if (!frames.length) { console.error('Nothing in that recording.'); process.exit(1); }
 
