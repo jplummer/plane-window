@@ -136,7 +136,7 @@ const TYPES = { E75L: 'Embraer E175', E75S: 'Embraer E175', E170: 'Embraer E170'
   B407: 'Bell 407 helicopter', R22: 'Robinson R22 helicopter', R44: 'Robinson R44 helicopter', H60: 'Black Hawk helicopter', H64: 'Apache helicopter' };
 const title = s => s.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
 export const typeName = a => TYPES[a.t] || (a.desc ? title(a.desc) : a.t) || (a.category === 'A7' ? 'Helicopter' : a.category === 'A1' ? 'Small plane' : 'Unknown type');
-const isLight = a => a.category === 'A1' || /^(C1[0-9]{2}|P28|PA\d|SR2|DA\d|BE3)/.test(a.t || '');
+const isLight = a => a.category === 'A1' || /^(C1[0-9]{2}|P28|PA\d|SR2|DA\d|DV20|BE3)/.test(a.t || '');
 // Which drawing to use. Codes are the ICAO type designators the feeds send.
 export function kindOf(a) {
   const t = a.t || '';

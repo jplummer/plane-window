@@ -164,6 +164,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-28: Draw the Diamond DA20 as a small plane, not a small jet.
 - [x] 2026-12-28: Drop some labels when it's crowded, and always for an "Unknown type".
 - [x] 2026-12-28: Make the replay read exactly like the live page.
 - [x] 2026-12-28: Leave out an "Unknown type" within 0.6 miles and 500 feet of a named plane. It's usually ground radar seeing the same one.

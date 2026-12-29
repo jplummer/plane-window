@@ -258,6 +258,7 @@ test('names are the ones people use', () => {
   assert.equal(shortAirline('Delta Air Lines'), 'Delta');
   assert.equal(typeName({ t: 'C82T' }), 'Cessna Turbo Skylane RG');
   assert.equal(kindOf({ t: 'H60' }), 'heli');
+  assert.equal(kindOf({ t: 'DV20', category: 'A2' }), 'light');
   assert.equal(kindOf({ t: 'SF50', category: 'A1' }), 'rearjet');
 });
 
