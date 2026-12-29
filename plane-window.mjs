@@ -444,8 +444,12 @@ function flyover() {
   const [v] = [...passes.values()].filter(v => Date.now() - v.at < FLYOVER_SHOWN).sort((a, b) => a.done - b.done || b.at - a.at);
   return v ? { ...v.p, at: v.at, over: !v.done } : null;
 }
+// Ground radar reports some aircraft with no name or type. When one is right beside a named plane at about the same
+// height, it's probably that plane a second time.
+export const isDouble = (p, planes) => p.name === 'Unknown type' &&
+  planes.some(q => q.name !== 'Unknown type' && Math.abs(q.msl - p.msl) <= 500 && distNm(p, q) * 1.15078 <= 0.6);
 function ingest(list, feed) {
-  const planes = list.map(describe).filter(Boolean).sort((a, b) => a.miles - b.miles);
+  const all = list.map(describe).filter(Boolean), planes = all.filter(p => !isDouble(p, all)).sort((a, b) => a.miles - b.miles);
   for (const p of planes) {
     trackPass(p);
     const m = memory.get(p.hex);

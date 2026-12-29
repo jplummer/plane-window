@@ -163,6 +163,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-28: Leave out an "Unknown type" within 0.6 miles and 500 feet of a named plane. It's usually ground radar seeing the same one.
 - [x] 2026-12-28: Make the replay's margins follow the day and night colors.
 - [x] 2026-12-28: Record an hour of real traffic for the replay, and show its cloud height.
 - [x] 2026-12-28: Give about 45 more aircraft types their everyday names, and shorten "United Parcel Service" and two others.

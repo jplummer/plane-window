@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, whichFeed, shortAirline, typeName, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff, bearing, kindOf, drawnSize } from './plane-window.mjs';
+import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, whichFeed, shortAirline, typeName, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff, bearing, kindOf, drawnSize, isDouble } from './plane-window.mjs';
 import { readPhoto, toWorld, toPlace, headingTo, spanOf } from './setup.mjs';
 import { standouts, boxAround } from './landmarks.mjs';
 
@@ -259,4 +259,13 @@ test('names are the ones people use', () => {
   assert.equal(typeName({ t: 'C82T' }), 'Cessna Turbo Skylane RG');
   assert.equal(kindOf({ t: 'H60' }), 'heli');
   assert.equal(kindOf({ t: 'SF50', category: 'A1' }), 'rearjet');
+});
+
+test('a nameless plane right beside a named one is left out as a double', () => {
+  const named = { name: 'Black Hawk', lat: 40.78, lon: -111.9, msl: 6000 }, unknown = { ...named, name: 'Unknown type', lat: 40.784, msl: 6300 };
+  assert.equal(isDouble(unknown, [named, unknown]), true);
+  assert.equal(isDouble(named, [named, unknown]), false);
+  assert.equal(isDouble({ ...unknown, msl: 6600 }, [named]), false);
+  assert.equal(isDouble({ ...unknown, lat: 40.795 }, [named]), false);
+  assert.equal(isDouble(unknown, [{ ...unknown, lat: 40.785 }]), false);
 });
