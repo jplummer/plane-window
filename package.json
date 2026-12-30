@@ -5,8 +5,9 @@
   "engines": { "node": ">=18.11" },
   "scripts": {
     "start": "node plane-window.mjs",
-    "dev": "node --watch --watch-preserve-output plane-window.mjs",
-    "demo": "node plane-window.mjs --demo",
+    "dev": "(sleep 1; open http://localhost:${PORT:-8765}) & node --watch --watch-preserve-output plane-window.mjs",
+    "demo": "(sleep 1; open http://localhost:${PORT:-8765}) & node plane-window.mjs --demo",
+    "replay": "echo 'Replay: http://localhost:8791'; (sleep 1; open http://localhost:8791) & python3 -m http.server 8791 --bind 127.0.0.1 --directory replay",
     "test": "node --test"
   }
 }

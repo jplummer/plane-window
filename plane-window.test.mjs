@@ -223,9 +223,10 @@ test('a plane in the window is drawn for the way it is flying', () => {
 });
 
 test('planes are drawn smaller with distance, counting height as well as miles along the ground', () => {
-  assert.equal(drawnSize(125, 4), 2 * drawnSize(125, 16));
+  assert.ok(Math.abs(drawnSize(125, 4) - 2 * drawnSize(125, 32)) <= 1);        // eight times as far, half the size
+  assert.ok(drawnSize(232, 5) <= 46);                                          // a jumbo taking off five miles away doesn't fill the window
   assert.ok(drawnSize(232, 20) > drawnSize(125, 20));
-  assert.ok(drawnSize(28, 500) >= 15 && drawnSize(232, 0) <= 68);
+  assert.ok(drawnSize(28, 500) >= 15 && drawnSize(232, 0) <= 60);
 });
 
 test('a replay keeps the statistics and leaves out what would identify an owner', () => {
@@ -337,4 +338,22 @@ test('the count for the day says what a person could have seen', () => {
   const tallied = new Function(source.match(/const num=.*/)[0] + source.match(/const tallied=.*/)[0] + 'return tallied')();
   assert.equal(tallied({ spottable: 1468, overhead: 30 }), 'Today: 1,468 planes you could have seen from here, and 30 that flew over.');
   assert.equal(tallied({ spottable: 1, overhead: 0 }), 'Today: 1 plane you could have seen from here, and 0 that flew over.');
+});
+
+test('the north arrow turns with the window, and leans with the map when a short screen flattens it', () => {
+  const source = fs.readFileSync(new URL('plane-window.mjs', import.meta.url), 'utf8');
+  const onMap = new Function(source.match(/const onMap=.*/)[0] + 'return onMap')();
+  // Degrees clockwise from straight up, for north on a map that looks this way.
+  const north = (facing, flat) => Math.round(onMap(0 - facing, flat));
+  assert.deepEqual([0, 45, 90, 270, 315].map(f => north(f, 1)), [0, -45, -90, 90, 45]);
+  assert.equal(Math.abs(north(180, 1)), 180);
+  assert.equal(north(315, 0.5), 63);                               // half as tall, so it lies closer to level
+  assert.deepEqual([north(0, 0.5), north(270, 0.5)], [0, 90]);     // straight up and sideways don't change
+});
+
+test('a compass letter gives way to an airport label', () => {
+  const source = fs.readFileSync(new URL('plane-window.mjs', import.meta.url), 'utf8');
+  const fits = new Function(source.match(/const fits=.*/)[0] + 'return fits')();
+  assert.equal(fits(500, []), true);
+  assert.deepEqual([470, 490, 500, 540, 570].map(x => fits(x, [500])), [true, false, false, false, true]);
 });

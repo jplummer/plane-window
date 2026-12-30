@@ -74,6 +74,7 @@ What makes that hard:
 
 ## Settled
 
+- 2026-12-29: Compass letters belong to the window view, on the same baseline as the airport's label, and give way to it. The map has its own north arrow. The letters used to sit at the top of the map, where they looked like they explained both, but with even spacing they were only right for the window.
 - 2026-12-29: Draw planes in the window for the way they're flying, at eight headings, climbing, level, or descending. A side view can only point left or right, and a plane coming straight in looked like it was leaving. In the Salt Lake City hour only 23% were close to side-on. Each kind is one rough 3D shape in `aircraft.mjs`, and the page works out the outline.
   - In silhouette, coming and going look the same end-on, so they share a drawing and the map settles which it is.
   - Near wings are drawn raised, as if seen from below. Most planes are so low that a true view would show the wings as lines.
@@ -88,7 +89,7 @@ What makes that hard:
 - 2026-12-27: One rule for planes in both views: solid if you should be able to see it from this window, dark grey if not. That includes planes off to the side or behind you, even one right over the house. Never remove a hidden plane, and keep its name clear (except in a crowd, see 2026-12-28). Tapping one in the window's direction says why you can't see it. If the grey is hard to tell apart, or a screen can't show it, switch to outlines in both views. Stripes, and small hills or clouds in front of the plane, were tried and dropped.
 - 2026-12-26: Show the cloud base as solid grey starting above the map's 5-mile ring, with thin lines above the 10- and 20-mile rings. A low base brings the grey down to the horizon.
 - 2026-12-26: Draw our own aircraft. The sets found were GPL or noncommercial, which don't fit this repo's MIT license, or a few loose drawings in different styles. At equal size, bigger aircraft should look heavier, and every engine should touch the plane.
-- 2026-12-26: Draw planes in the window by their length and their straight-line distance, height included. True scale would leave most of them as specks, so size follows the square root: four times as far looks half as big.
+- 2026-12-26: Draw planes in the window by their length and their straight-line distance, height included. True scale would leave most of them as specks, so size falls off slowly with distance. Since 2026-12-29, eight times as far looks half as big. It was four times, which made a jumbo taking off five miles away look huge.
 - 2026-12-26: Taps on the setup map stay where they land and don't snap to landmarks. A landmark is almost never dead center or right at an edge, so it's there to help people get their bearings.
 - 2026-12-25: The direction and width come from three taps: straight ahead, the left edge, and the right edge. The middle of the view is halfway between the edges. Nobody has to think in degrees.
 - 2026-12-25: On the setup map, mark things that stick up with a dot in a circle, as survey maps do. Start zoomed out, so the accurate choice is the easy one.
@@ -171,6 +172,8 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-29: Draw near planes smaller in the window, and give the small jet two separate engines on the map.
+- [x] 2026-12-29: Add a north arrow to the map, and move the compass letters into the window view.
 - [x] 2026-12-29: Draw planes in the window for the way they're flying.
 - [x] 2026-12-29: Make the replay's pages pass jonplummer.com's checks on HTML and page titles.
 - [x] 2026-12-29: Leave the setup link out of the replay's page, since it needs the server.
