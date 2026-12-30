@@ -1,13 +1,8 @@
----
-description: Web front-end coding standards and best practices
-globs: ['src/**/*.njk', 'src/assets/css/**', 'src/**/*.html', 'src/_includes/**']
-alwaysApply: true
----
-
 ## When writing web front-end code
 
 - Prefer semantic HTML with as few non-semantic elements as possible and sparing use of classes and IDs.
 - Prefer vanilla CSS with common values pulled out into custom properties.
+- No utility classes.
 - ALWAYS use design tokens (CSS custom properties) if present.
     - Before using hardcoded values for font sizes, line heights, spacing, colors, or other design values, check all CSS files for existing custom properties.
     - Use tokens (e.g., `--font-size-xxs`, `--spacing-sm`, `--text-color`) instead of magic numbers or hardcoded values.

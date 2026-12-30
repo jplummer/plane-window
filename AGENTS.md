@@ -14,12 +14,10 @@ Run `node plane-window.mjs` for live planes, or add `--demo` for made-up ones.
 
 ## Rules
 
-@.agents/rules/web-frontend.mdc
-@.agents/rules/javascript.mdc
-@.agents/rules/markdown.mdc
-@.agents/rules/content.mdc
-@.agents/rules/testing.mdc
-@.agents/rules/memory.mdc
+@.agents/rules/web-frontend.md
+@.agents/rules/content.md
+@.agents/rules/testing.md
+@.agents/rules/memory.md
 
 ## Commands
 

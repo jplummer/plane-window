@@ -1,9 +1,3 @@
----
-description: Where agent memory lives and when to read it
-globs: []
-alwaysApply: true
----
-
 ## Agent Memory
 
 Learnings from past sessions live in `docs/agent-memory.md`, not here. This rule stays short on purpose – it loads into every session, and the memory file does not.

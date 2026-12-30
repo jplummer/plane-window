@@ -1,9 +1,3 @@
----
-description: Content authoring guidelines and standards
-globs: ['src/**/*.md']
-alwaysApply: true
----
-
 ## Content Guidelines
 
 - Write clear, engaging titles.
@@ -13,5 +7,5 @@ alwaysApply: true
 
 ## Prose
 
-- Voice, tone, and word choice follow `voice.mdc` in this directory. It is generated from `~/.agents/writing-rules.md` by `bin/sync-voice.sh` – edit the source, not the copy.
+- Voice, tone, and word choice follow `~/.agents/writing-rules.md`.
 - Don't shorten, flatten, or restructure prose to make it "scannable." Paragraph length, sentence length, asides, and hedges are the author's choices. Leave them.
