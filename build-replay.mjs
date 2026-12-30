@@ -31,7 +31,7 @@ const cities = r => r && { origin: { city: r.origin.city }, destination: { city:
 const round = (n, d) => n == null ? n : Number(n.toFixed(d));
 const plane = p => ({ hex: id(p.hex), name: p.name, type: p.type, kind: p.kind, light: p.light, phase: p.phase, at: p.at, around: p.around, etaMin: p.etaMin, overMin: p.overMin ?? undefined,
   route: cities(p.route) ?? undefined, agl: Math.round(p.agl), vr: p.vr, track: Math.round(p.track), off: round(p.off, 2), el: round(p.el, 2), miles: round(p.miles, 2), slant: round(p.slant, 2),
-  length: p.length, across: round(p.across, 2), inWindow: p.inWindow, visible: p.visible, hill: p.hill, low: p.low, cloud: p.cloud, overhead: p.overhead });
+  length: p.length, inWindow: p.inWindow, visible: p.visible, hill: p.hill, low: p.low, cloud: p.cloud, overhead: p.overhead });
 const first = frames[0], last = frames.at(-1), zone = { timeZone: 'America/Denver' };
 const time = t => new Date(t).toLocaleTimeString('en-US', { ...zone, hour: 'numeric', minute: '2-digit' });
 const data = {

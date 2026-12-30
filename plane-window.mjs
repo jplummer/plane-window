@@ -26,6 +26,9 @@ import { skyline, savedSkyline, groundFt, hillsBefore } from './terrain.mjs';
 import { SETUP_PAGE } from './setup.mjs';
 import { fetchLandmarks, boxAround, standouts } from './landmarks.mjs';
 
+// Sent to the page as it is, since that's where the planes are drawn.
+const AIRCRAFT = 'const {outline,headingStep}=(()=>{' + fs.readFileSync(new URL('aircraft.mjs', import.meta.url), 'utf8').replace(/^export /gm, '') + 'return{outline,headingStep}})();';
+
 const PORT = Number(process.env.PORT || 8765);
 const RADIUS_NM = 40;
 const MAP_MILES = 46;       // how far out the map goes
@@ -421,7 +424,6 @@ export function describe(a) {
   Object.assign(p, sight(p, settings.width));
   p.overhead = isOverhead(p);
   if (p.phase === 'passing') p.overMin = minutesToOver(p);
-  p.across = Math.sin(rad(track - p.az));     // + moves right as you see it
   memory.set(a.hex, { ...mem, phase: p.phase, airport: airport?.icao, seen: Date.now() });
   return p;
 }
@@ -627,7 +629,7 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 .plane{--ring:max(44px,calc(var(--s) + 4px))}.plane b{position:absolute;bottom:calc(24px + var(--s)*.3);left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:15px;line-height:1.2}
 .plane b i{display:block;font-style:normal;font-weight:400;font-size:13px}
 /* A plane you can't see is grey. Its name stays clear. */
-.unseen .craft{fill:var(--mid)}
+.plane path{stroke:var(--ink);stroke-width:.7px;stroke-linejoin:round;vector-effect:non-scaling-stroke}.unseen .craft{fill:var(--mid)}.plane.unseen path{stroke:var(--mid)}
 /* The cloud base, seen from below. Grey is what you can't see through, as on the map. */
 #clouds{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#clouds path{fill:none;stroke:var(--ground);stroke-width:2}#clouds .lid{fill:var(--ground)}#sky .rule,.ceil{color:var(--ink)}
 .plane.on b{font-weight:700;font-size:17px;bottom:calc(26px + var(--ring)/2)}.plane.on::after{content:"";position:absolute;inset:calc(22px - var(--ring)/2);border:2px solid var(--ink);border-radius:50%}
@@ -717,18 +719,10 @@ const TOPS={
  turboprop:'<path d="M24 7q2.500 2.500 2.500 7v4h4v-3H28v-1.500h8V15h-2.500v3H42v3.500l-15.500 1.700V34l6 2.200v3L24 38l-8.500 1.200v-3l6-2.200V23.200L6 21.500V18h8.500v-3H12v-1.500h8V15h-2.500v3h4v-4q0-4.500 2.500-7z"/>',
  light:'<path d="M18.500 10h11v1.500h-4.300l.8 6H40v4H25.800L25 33.500h5v2.700H18v-2.700h5L22.200 21.500H8v-4h14l.8-6h-4.300z"/>',
  heli:'<path d="M24 13q4.500 0 4.500 7 0 5-3.200 7v10.500H29V40h-9v-2.500h2.700V27q-3.200-2-3.200-7 0-7 4.500-7z"/><path d="M10 7l29 26-1.300 1.500L8.700 8.500zM38 7l1.300 1.500L10.300 34.500 9 33z"/>'};
-// Side views, nose to the left.
-const ICONS={
- quad:'<path d="M1 26q0-3.500 4-6l3-3q2-1.500 5-1.500h5q3 0 5 2.500h13L41.500 7H47L45.500 22.500q-.5 4.500-7 6L31 30.500H9q-8 0-8-4.500z"/><path d="M18 27h12l12 8.500h-5z"/><path d="M12 28h8v6h-7q-1 0-1-1zM23 29.500h7.500V36H24q-1 0-1-1z"/>',
- wide:'<path d="M1.500 25.500q0-3 4-4.800 2-1.200 6-1.200h24.500L41.500 8H46.500L45 22.500q-.5 4.500-7 6L30 30H9q-7.500 0-7.500-4.500z"/><path d="M19 27h10l12 8.500h-4.500z"/><path d="M14 28h9v7h-8q-1 0-1-1z"/>',
- jet:'<path d="M3 26q0-2.500 4-3.500 2-.5 5-.5h24.500L41.500 12H46l-1.500 11q-.5 3.500-6 4.500L31 29H9q-6 0-6-3z"/><path d="M20 26h8l10 8h-3.800z"/><path d="M15 27.500h7.500V33H16q-1 0-1-1z"/>',
- rearjet:'<path d="M4 26.500q2-2.700 9-2.700h24.500L41 15h3.500l-1.500 9q-.5 2.800-6 3.500l-7 1H12q-7 0-8-2z"/><path d="M37.500 13.500H46.500v2H37.500z"/><path d="M29 19.800h8V24.500h-8z"/><path d="M20 27h6.500l7 5h-3.200z"/>',
- turboprop:'<path d="M5 26.500q0-2.600 6-3.500l3-.5h23.500L41 14h3.500l-1 10q-.5 2.800-6 3.500L31 29H11q-6 0-6-2.500z"/><path d="M37.500 12.500h8.500v2h-8.500z"/><path d="M15 18.500h14v2.500H26v3h-9v-3h-2z"/><path d="M11 21h7v3.500h-7z"/><path d="M10.200 13.500h1.500v17h-1.500z"/>',
- light:'<path d="M9 25.500q0-2 4.500-2.300l2.500-4h7.500l3 4 11.500.3 1.800-5h2.700v7L25 28.500H13q-4 0-4-3z"/><path d="M14 17.700h13v1.700H14z"/><path d="M7.700 19h1.300v13H7.700zM9 25h2v1.500H9z"/><path d="M14 28l-1.500 4 1 .4L15.200 28zM21 28l1 4 1-.3L22.300 28z"/><circle cx="13" cy="32.500" r="1.700"/><circle cx="22.500" cy="32.500" r="1.700"/>',
- heli:'<path d="M8 25.500q0-7 8-7h5q4 0 5.500 3.700L40 21.800V17h2v7.500l-14.500 1.300q-1.500 3.700-6.500 3.700h-5q-8 0-8-4z"/><path d="M4 14h29v1.500H4z"/><path d="M17.700 15h1.800v4h-1.800z"/><path d="M10 34h18v1.500H10zM13.500 29h1.300v5.500h-1.300zM21.500 29h1.300v5.500h-1.300z"/><path d="M38 16.500h6V18h-6z"/>'};
+${AIRCRAFT}
 const drawnSize=${drawnSize};
 const KIND={quad:'Four-engine jet',wide:'Wide-body jet',jet:'Jet',rearjet:'Small jet',turboprop:'Turboprop',light:'Small plane',heli:'Helicopter'};
-const icon=p=>'<svg class="craft" viewBox="0 0 48 48" aria-hidden="true"><g>'+ICONS[p.kind]+'</g></svg>';
+const icon='<svg class="craft" viewBox="0 0 48 48" aria-hidden="true"><path/></svg>';
 let hills=null,hillsAsked=0;
 async function getHills(){if(hills||!S.hasHills||hillsAsked)return;hillsAsked=1;try{hills=await ask('/api/hills');draw()}finally{hillsAsked=0}}
 // Far ridges first, then nearer ones painted over them.
@@ -788,12 +782,13 @@ function draw(){
  const shown=S.planes.filter(p=>p.inWindow).sort((a,b)=>(b.hex===f?.hex)-(a.hex===f?.hex)||b.visible-a.visible);
  const depth=[...shown].sort((a,b)=>b.slant-a.slant);
  for(const p of shown){keep[p.hex]=1;let e=els[p.hex];
-  if(!e){e=els[p.hex]=el('button',null,'plane new');e.innerHTML=icon(p);e.append(el('b'));e.onclick=()=>toggle(p.hex);sky.append(e);setTimeout(()=>e.classList.remove('new'),60)}
+  if(!e){e=els[p.hex]=el('button',null,'plane new');e.innerHTML=icon;e.append(el('b'));e.onclick=()=>toggle(p.hex);sky.append(e);setTimeout(()=>e.classList.remove('new'),60)}
   e.style.zIndex=depth.indexOf(p)+1;   // nearer planes in front
   const x=xOf(p.off),y=yOf(p.el);e.style.transform='translate('+x+'px,'+y+'px)';
-  // The drawing points left; flip it for planes moving right, tilt it for climb and descent.
-  const right=p.across>=0,tilt=p.vr>400?10:p.vr<-400?-5:0;
-  e.querySelector('g').setAttribute('transform',(right?'translate(48 0) scale(-1 1) ':'')+'rotate('+tilt+' 24 24)');e.style.setProperty('--s',drawnSize(p.length,p.slant)+'px');
+  // Its heading as seen from here: 0 is straight toward you, 90 to your right.
+  const size=drawnSize(p.length,p.slant),climb=p.vr>400?12:p.vr<-400?-8:0,turn=e.turn=headingStep(180-(p.track-S.settings.facing-p.off),size,e.turn),look=[p.kind,turn,climb].join();
+  if(e.look!==look){e.look=look;e.querySelector('path').setAttribute('d',outline(p.kind,turn,climb,.34))}
+  e.style.setProperty('--s',size+'px');
   e.classList.toggle('unseen',!p.visible);
   e.classList.toggle('on',p.hex===f?.hex);
   const cap=caption(p),wide=Math.max(p.name.length*9,cap.length*7)+16,edge=x<wide/2?'L':x>sky.clientWidth-wide/2?'R':'';

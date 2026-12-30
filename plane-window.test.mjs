@@ -11,6 +11,7 @@ import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, whichFe
 import { pointsNear, snapshots } from './history.mjs';
 import { readPhoto, toWorld, toPlace, headingTo, spanOf } from './setup.mjs';
 import { standouts, boxAround } from './landmarks.mjs';
+import { SHAPES, outline, headingStep } from './aircraft.mjs';
 
 test('a plane is overhead only when it is both close and low', () => {
   assert.equal(isOverhead({ miles: 0.4, agl: 2500 }), true);
@@ -200,6 +201,25 @@ test('each kind of aircraft gets its own drawing', () => {
     ['quad', 'quad', 'wide', 'wide', 'jet', 'jet', 'jet', 'jet', 'rearjet', 'turboprop', 'turboprop']);
   assert.equal(kind('EC35', 'A7'), 'heli');
   assert.equal(kind('C172', 'A1'), 'light');
+});
+
+test('a plane in the window is drawn for the way it is flying', () => {
+  const across = d => { const x = [...d.matchAll(/[ML]([\d.-]+) /g)].map(m => +m[1] - 24); return [Math.min(...x), Math.max(...x)]; };
+  for (const kind of ['quad', 'wide', 'jet', 'rearjet', 'turboprop', 'light', 'heli']) {
+    assert.ok(SHAPES[kind], kind);
+    for (const climb of [-8, 0, 12]) {
+      for (let turn = 0; turn < 360; turn += 45) assert.doesNotMatch(outline(kind, turn, climb, .34), /NaN|undefined/);
+      assert.deepEqual(across(outline(kind, 0, climb, .34)), across(outline(kind, 180, climb, .34)));      // end-on, coming and going match
+      const [l, r] = across(outline(kind, 90, climb, .34)), [l2, r2] = across(outline(kind, 270, climb, .34));
+      assert.ok(Math.abs(l + r2) < .11 && Math.abs(r + l2) < .11, kind);      // left is right, mirrored
+    }
+  }
+  assert.equal(headingStep(4, 40), 0);
+  assert.equal(headingStep(-50, 40), 315);
+  assert.equal(headingStep(50, 15), 90);              // too small for a diagonal
+  assert.equal(headingStep(25, 40, 0), 0);            // holds on just past halfway
+  assert.equal(headingStep(30, 40, 0), 45);
+  assert.equal(headingStep(358, 40, 0), 0);
 });
 
 test('planes are drawn smaller with distance, counting height as well as miles along the ground', () => {
