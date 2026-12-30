@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, whichFeed, shortAirline, typeName, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff, bearing, kindOf, drawnSize, isDouble } from './plane-window.mjs';
@@ -218,7 +219,18 @@ test('a replay keeps the statistics and leaves out what would identify an owner'
   fs.writeFileSync(file, rows.map(r => JSON.stringify(r)).join('\n'));
   execFileSync(process.execPath, [fileURLToPath(new URL('build-replay.mjs', import.meta.url)), file, path.join(dir, 'out')]);
   const text = fs.readFileSync(path.join(dir, 'out', 'replay.json'), 'utf8'), data = JSON.parse(text);
+  const [page, player, outer] = ['page.html', 'replay.js', 'index.html'].map(f => fs.readFileSync(path.join(dir, 'out', f), 'utf8'));
   fs.rmSync(dir, { recursive: true });
+  // jonplummer.com's build checks these.
+  const title = h => h.match(/<title>(.*?)<\/title>/)[1];
+  for (const h of [page, outer]) assert.match(h, /^<!DOCTYPE html>/);
+  assert.notEqual(title(page), title(outer));
+  assert.doesNotMatch(page, /<form|<div[^>]* aria-label=/);
+  new vm.Script(page.match(/<script>([\s\S]*)<\/script>/)[1]);      // it parses, with no name used twice
+  // Nothing in it may need the server.
+  assert.doesNotMatch(page, /\/setup|(href|src|action)="\//);
+  assert.deepEqual([...page.matchAll(/ask\('([^']*)'/g)].map(m => m[1]).sort(), ['/api/hills', '/api/state']);
+  for (const [, id] of player.matchAll(/getElementById\('([^']*)'\)/g)) assert.ok(page.includes(`id="${id}"`), id);
   assert.doesNotMatch(text, /N555XX|N101XX|abc123|def456/);
   assert.equal(data.frames.length, 4);
   assert.equal(data.frames[0].weather.ceiling, 8000);

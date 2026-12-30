@@ -50,7 +50,7 @@ const loaded=fetch('replay.json').then(r=>r.json());let was=0;
 window.replay=async u=>{
  const d=await loaded;if(u==='/api/hills')return d.hills;
  document.documentElement.style.setProperty('--glide',d.every+'s');
- for(const i of ['move','fi'])document.getElementById(i).hidden=true;
+ document.getElementById('fi').hidden=true;
  const at=Date.now()%d.length,t0=d.frames[0].now;let i=d.frames.findIndex(f=>f.now-t0>at);if(i<0)i=d.frames.length;i--;
  // Back at the start, or after a sleep, put the planes in place without gliding there.
  const jump=i<was||i>was+2;was=i;
@@ -59,7 +59,7 @@ window.replay=async u=>{
  return{...d.same,...d.frames[i],next:until+30}};
 `;
 // The page is laid out for a landscape screen, so it keeps that shape and is scaled to fit wherever it's shown.
-const frame = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plane window</title><style>
+const frame = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plane window, replaying a recording</title><style>
 html,body{margin:0;height:100%;overflow:hidden;background:#dfe2e0}
 iframe{position:absolute;left:50%;top:50%;width:1180px;height:820px;border:0;transform:translate(-50%,-50%) scale(var(--fit,1))}
 </style></head><body><iframe title="Planes over Salt Lake City, replayed from a recording"></iframe>
@@ -69,9 +69,12 @@ const f=document.querySelector('iframe'),match=()=>document.body.style.backgroun
 f.onload=()=>{new MutationObserver(match).observe(f.contentDocument.documentElement,{attributes:true,attributeFilter:['class']});match()};
 f.src='page.html'</script></body></html>
 `;
+// Setup needs the server, so its link stays behind.
+const still = page.replace(/<a [^>]*href="\/setup"[^>]*>[^<]*<\/a>/, '');
+if (still === page || /(href|src|action)="\//.test(still)) { console.error('The page has changed: the setup link is missing, or something else in it needs the server.'); process.exit(1); }
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'index.html'), frame);
-fs.writeFileSync(path.join(out, 'page.html'), page.replace('<script>', '<script src="replay.js"></script><script>'));
+fs.writeFileSync(path.join(out, 'page.html'), still.replace('<script>', '<script src="replay.js"></script><script>'));
 fs.writeFileSync(path.join(out, 'replay.js'), player);
 fs.writeFileSync(path.join(out, 'replay.json'), JSON.stringify(data));
 console.log(`${frames.length} frames, ${ids.size} planes, ${new Date(first.now).toLocaleDateString('en-US', { ...zone, month: 'long', day: 'numeric', year: 'numeric' })}, ${time(first.now)} to ${time(last.now)}\n${JSON.stringify(last.tally)}\n${out}`);

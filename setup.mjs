@@ -37,7 +37,7 @@ export const headingTo = (from, to) => (Math.atan2(to.x - from.x, from.y - to.y)
 // The view from one edge to the other. Null if that isn't a view anyone could have.
 export const spanOf = (left, right) => { const width = (right - left + 720) % 360; return width < 30 || width > 180 ? null : { facing: (left + width / 2) % 360, width }; };
 
-export const SETUP_PAGE = String.raw`<!doctype html><html lang="en"><head><meta charset="utf-8">
+export const SETUP_PAGE = String.raw`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Your window – Plane window</title><style>
 :root{--paper:#dfe2e0;--ink:#151918;--mid:#434b48}
 *{box-sizing:border-box}[hidden]{display:none!important}

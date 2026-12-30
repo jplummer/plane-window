@@ -36,7 +36,7 @@ What makes that hard:
 
 ## Open tasks
 
-- [ ] Replay, next: Jon to rework the draft page in the jonplummer-11ty repo (`src/sides/plane-window.md`, marked as a draft), then publish it. The demo there is a copy of `replay/`, so copy it again after a rebuild.
+- [ ] Replay, next: Jon to finish the page in the jonplummer-11ty repo (`src/sides/plane-window.md`), then publish it. It's no longer marked as a draft, so the next deploy of the site publishes it. The demo there is a copy of `replay/`, so copy it again after a rebuild.
 - [ ] Set the direction on an iPhone by tapping the map, then compare it with a direction worked out some other way. Within about 5° is good enough for other people to use.
 - [ ] Setup, next: look up an address when a photo has no location.
 - [ ] Setup, next: say what to expect, and choose the starting split, from a table of how busy the sky is.
@@ -165,6 +165,8 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-29: Make the replay's pages pass jonplummer.com's checks on HTML and page titles.
+- [x] 2026-12-29: Leave the setup link out of the replay's page, since it needs the server.
 - [x] 2026-12-28: Cut the count for the day to one plain sentence.
 - [x] 2026-12-28: Keep the replay the right size inside another page.
 - [x] 2026-12-28: Save the finished replay in `replay/`.
