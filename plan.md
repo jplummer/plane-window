@@ -8,14 +8,12 @@ Started 2026-12-23. The goal is an e-ink display in a picture frame that names t
 
 - The page works on live data. Next is a week's trial on an iPad by the window. As of 2026-12-30 the server isn't running, and the last log entry is from 4:40 pm on 2026-12-29.
 - No hardware has been chosen or bought. Some panels have been looked into (see Hardware under Background). The trial and the four-tone test come first, since they say whether to build a frame and what its panel has to do.
-- The project page and the recorded demo are live at https://jonplummer.com/sides/plane-window/. As of 2026-12-30 the demo there still has the old map icons, and `replay/` has the new ones.
+- The project page and the recorded demo are live at https://jonplummer.com/sides/plane-window/. Checked 2026-12-30: the demo there matches `replay/`, new map icons included.
 - The code is public at https://github.com/jplummer/plane-window. Notes that would give away the house's location are in plan.local.md, which Git ignores.
 
 ## Open tasks
 
 In order. Each group helps decide whether the next is worth doing.
-
-- [ ] Any time: copy `replay/` to jonplummer.com and deploy it, so the demo there gets the new map icons (see The replay under Background).
 
 ### 1. Run the trial
 
@@ -203,6 +201,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-30: Update the demo and the preview image on jonplummer.com with the new map icons.
 - [x] 2026-12-30: Draw the map's icons from the window's 3D shapes, sized by length.
 - [x] 2026-12-30: Publish the project page and the recorded demo on jonplummer.com.
 - [x] 2026-12-29: Group each setting with its explanation.
