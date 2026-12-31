@@ -7,11 +7,11 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, whichFeed, shortAirline, typeName, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff, bearing, kindOf, drawnSize, isDouble } from './plane-window.mjs';
+import { lookAround, workOut, offCenterline, phaseOf, isOverhead, sight, whichFeed, shortAirline, typeName, hasLanded, minutesToOver, checkRoute, currentLeg, angleDiff, bearing, kindOf, drawnSize, mapSize, isDouble } from './plane-window.mjs';
 import { pointsNear, snapshots } from './history.mjs';
 import { readPhoto, toWorld, toPlace, headingTo, spanOf } from './setup.mjs';
 import { standouts, boxAround } from './landmarks.mjs';
-import { SHAPES, outline, headingStep } from './aircraft.mjs';
+import { SHAPES, outline, fromAbove, headingStep } from './aircraft.mjs';
 
 test('a plane is overhead only when it is both close and low', () => {
   assert.equal(isOverhead({ miles: 0.4, agl: 2500 }), true);
@@ -195,6 +195,30 @@ test('the landmark search is for a rounded-off area', () => {
   assert.equal(boxAround({ lat: 40.7774, lon: -111.8882 }), boxAround({ lat: 40.7901, lon: -111.9122 }));
 });
 
+test('the map draws each kind from above, with nothing down the middle that belongs on the wings', () => {
+  const parts = kind => fromAbove(kind).split('z').filter(Boolean).map(d => d.match(/-?[\d.]+/g).map(Number));
+  const xs = part => part.filter((_, i) => i % 2 === 0), ys = part => part.filter((_, i) => i % 2);
+  for (const kind of Object.keys(SHAPES)) {
+    assert.doesNotMatch(fromAbove(kind), /NaN|undefined/);
+    const all = parts(kind).flat();
+    assert.ok(Math.min(...all) >= 0 && Math.max(...all) <= 48, kind + ' fits its square');
+    const x = parts(kind).flatMap(xs);
+    assert.ok(Math.abs(Math.min(...x) + Math.max(...x) - 48) < .2, kind + ' is even on both sides');
+  }
+  // A propeller is a wide, thin bar. The turboprop has one on each engine and none across the body.
+  const wide = p => Math.max(...xs(p)) - Math.min(...xs(p)), tall = p => Math.max(...ys(p)) - Math.min(...ys(p));
+  const props = parts('turboprop').filter(p => tall(p) < 2 && wide(p) > 5);
+  assert.equal(props.length, 2);
+  const body = Math.max(...parts('turboprop').filter(p => Math.abs(Math.min(...xs(p)) + Math.max(...xs(p)) - 48) < .2 && tall(p) > 3 && wide(p) < 8).map(wide)) / 2;
+  for (const p of props) assert.ok(Math.min(...xs(p).map(x => Math.abs(x - 24))) > body + 1.5, 'propellers stand clear of the body');
+});
+test('planes on the map are sized by their length, gently, so small ones still show', () => {
+  assert.equal(mapSize(232), 24);
+  assert.equal(mapSize(232 / 16), 12);
+  const sizes = [232, 200, 125, 104, 65, 55, 40, 28].map(mapSize);
+  assert.deepEqual(sizes, [...sizes].sort((a, b) => b - a));
+  assert.ok(sizes.at(-1) >= 14);
+});
 test('each kind of aircraft gets its own drawing', () => {
   const kind = (t, category = 'A3') => kindOf({ t, category, flight: 'TST1' });
   assert.deepEqual(['B744', 'A388', 'B788', 'A332', 'B738', 'A319', 'A320', 'E75L', 'CRJ9', 'BE20', 'C208'].map(t => kind(t)),

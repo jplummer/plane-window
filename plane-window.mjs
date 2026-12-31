@@ -27,7 +27,7 @@ import { SETUP_PAGE } from './setup.mjs';
 import { fetchLandmarks, boxAround, standouts } from './landmarks.mjs';
 
 // Sent to the page as it is, since that's where the planes are drawn.
-const AIRCRAFT = 'const {outline,headingStep}=(()=>{' + fs.readFileSync(new URL('aircraft.mjs', import.meta.url), 'utf8').replace(/^export /gm, '') + 'return{outline,headingStep}})();';
+const AIRCRAFT = 'const {outline,fromAbove,headingStep}=(()=>{' + fs.readFileSync(new URL('aircraft.mjs', import.meta.url), 'utf8').replace(/^export /gm, '') + 'return{outline,fromAbove,headingStep}})();';
 
 const PORT = Number(process.env.PORT || 8765);
 const RADIUS_NM = 40;
@@ -166,6 +166,11 @@ export function lengthOf(a) {
 // Length counts for more than distance, so a jumbo still stands out from a small plane beside it.
 export function drawnSize(length, slant) {
   return Math.round(Math.min(60, Math.max(15, 5.1 * Math.sqrt(length) / Math.cbrt(Math.max(slant, 0.1)))));
+}
+// How long to draw a plane's body on the map, in pixels, at any distance. True scale would make a small plane a speck
+// beside a jumbo, so a plane 16 times as long is drawn twice as big.
+export function mapSize(length) {
+  return 24 * (length / 232) ** 0.25;
 }
 const isAirline = cs => /^[A-Z]{3}\d/.test(cs || '');
 const SHORT = { 'United Parcel Service': 'UPS', 'FedEx Express': 'FedEx', 'Jetall Holdings': 'Jetall' };
@@ -643,7 +648,8 @@ body{background:var(--paper);color:var(--ink);font:400 18px/1.4 "Avenir Next",Av
 #ground .north{fill:var(--ink);font-weight:600;font-size:14px;text-anchor:middle}
 #ground .minor .runway{stroke:var(--mid)}#ground .minor .airport{fill:var(--mid);font-weight:400;font-size:12px}
 .blip{position:absolute;left:0;top:0;border:0;background:none;color:var(--ink);font:inherit;padding:0;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform var(--glide,5s) linear;cursor:pointer}
-.blip.new{transition:none}.blip svg{overflow:visible;position:absolute;inset:9px;width:26px;height:26px;fill:currentColor}
+.blip.new{transition:none}/* The body is three quarters of its square. */
+.blip svg{overflow:visible;position:absolute;left:50%;top:50%;width:calc(var(--s)*4/3);height:calc(var(--s)*4/3);transform:translate(-50%,-50%);fill:currentColor}
 .blip b{position:absolute;left:38px;top:4px;text-align:left;white-space:nowrap;font-weight:500;font-size:13px;line-height:1.2}.blip.flip b{left:auto;right:38px;text-align:right}
 .blip b i{display:block;font-style:normal;font-weight:400;font-size:12px}
 .blip.on{z-index:1}.blip.on b{font-weight:700}.blip.on::after{content:"";position:absolute;inset:2px;border:2px solid var(--ink);border-radius:50%}
@@ -714,17 +720,9 @@ function pick(){const pinned=S.planes.find(p=>p.hex===pin);if(pinned)return pinn
 // Said aloud only, for people who can't see the map.
 function side(p){return Math.abs(p.off)>120?'behind you':p.off<0?'to your left':'to your right'}
 const toggle=hex=>{if(pick()?.hex===hex){pin=null;quiet=best()?.hex??null}else{pin=hex;quiet=null}draw()};
-// Seen from above, nose up.
-const TOPS={
- quad:'<path d="M24 0q4 3 4 10v5l5 3.500V14.500h3.500v6.300l3.500 2.400V20h3.500v5.700L48 29v4.500L28 27.500v9.500l7.500 5.500V46.500L24 44 12.500 46.500v-4L20 37V27.500L0 33.500V29l4.500-3.300V20H8v3.200l3.500-2.400v-6.300H15v4l5-3.500v-5Q20 3 24 0z"/>',
- wide:'<path d="M24 1q3.700 3 3.700 10v5l5.300 4V15.500h4.500V23.200L46.500 30v4l-18.800-6v9.500l7 5V46L24 43.500 13.300 46v-3.500l7-5V28L1.500 34v-4L10.500 23.200V15.500H15V20l5.300-4v-5Q20.300 4 24 1z"/>',
- jet:'<path d="M24 4q2.600 3 2.600 9v5.500l4.200 3V17.500H34v6.200L42.500 29v3.300L26.600 27.500V37l5.700 4.300v2.900L24 42.300 15.700 44.200v-2.900L21.400 37V27.500L5.500 32.300V29L14 23.700V17.500h3.200v4l4.200-3V13q0-6 2.600-9z"/>',
- rearjet:'<path d="M24 6q2.200 3 2.200 8v7.500L41.500 29v3L26.200 28.500v10L31 41.500V44L24 42.700 17 44v-2.500l4.800-3v-10L6.500 32v-3L21.800 21.500V14q0-5 2.200-8z"/><path d="M18 33h12v2.500H18z"/><path d="M27.700 32q0-1.500 1.800-1.500t1.800 1.500l-.4 6h-2.800zM16.700 32q0-1.500 1.800-1.500t1.800 1.500l-.4 6h-2.800z"/>',
- turboprop:'<path d="M24 7q2.500 2.500 2.500 7v4h4v-3H28v-1.500h8V15h-2.500v3H42v3.500l-15.500 1.700V34l6 2.200v3L24 38l-8.500 1.200v-3l6-2.200V23.200L6 21.500V18h8.500v-3H12v-1.500h8V15h-2.500v3h4v-4q0-4.500 2.500-7z"/>',
- light:'<path d="M18.500 10h11v1.500h-4.300l.8 6H40v4H25.800L25 33.500h5v2.700H18v-2.700h5L22.200 21.500H8v-4h14l.8-6h-4.300z"/>',
- heli:'<path d="M24 13q4.500 0 4.500 7 0 5-3.200 7v10.500H29V40h-9v-2.500h2.700V27q-3.200-2-3.200-7 0-7 4.500-7z"/><path d="M10 7l29 26-1.300 1.500L8.700 8.500zM38 7l1.300 1.500L10.300 34.500 9 33z"/>'};
 ${AIRCRAFT}
 const drawnSize=${drawnSize};
+const mapSize=${mapSize};
 const KIND={quad:'Four-engine jet',wide:'Wide-body jet',jet:'Jet',rearjet:'Small jet',turboprop:'Turboprop',light:'Small plane',heli:'Helicopter'};
 const icon='<svg class="craft" viewBox="0 0 48 48" aria-hidden="true"><path/></svg>';
 let hills=null,hillsAsked=0;
@@ -772,8 +770,8 @@ function drawMap(f){
  const keep={};
  for(const p of S.planes){const [x,y]=at(p.off,p.miles);if(x<-10||x>w+10||y<-10||y>h+10)continue;
   keep[p.hex]=1;let e=blips[p.hex];
-  if(!e){e=blips[p.hex]=el('button',null,'blip new');e.innerHTML='<svg class="craft" viewBox="0 0 48 48" aria-hidden="true"><g>'+TOPS[p.kind]+'</g></svg>';e.append(el('b'));e.onclick=()=>toggle(p.hex);m.append(e);setTimeout(()=>e.classList.remove('new'),60)}
-  e.style.transform='translate('+x+'px,'+y+'px)';
+  if(!e){e=blips[p.hex]=el('button',null,'blip new');e.innerHTML='<svg class="craft" viewBox="0 0 48 48" aria-hidden="true"><g><path d="'+fromAbove(p.kind)+'"/></g></svg>';e.append(el('b'));e.onclick=()=>toggle(p.hex);m.append(e);setTimeout(()=>e.classList.remove('new'),60)}
+  e.style.transform='translate('+x+'px,'+y+'px)';e.style.setProperty('--s',mapSize(p.length)+'px');
   e.querySelector('g').setAttribute('transform','rotate('+onMap(p.track-S.settings.facing,flat)+' 24 24)');
   e.classList.toggle('unseen',!p.visible);e.classList.toggle('on',p.hex===f?.hex);e.classList.toggle('flip',x>w-170);
   const b=e.querySelector('b'),say=labeled(p,f);b.textContent=say?p.name:'';

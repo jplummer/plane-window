@@ -8,12 +8,14 @@ Started 2026-12-23. The goal is an e-ink display in a picture frame that names t
 
 - The page works on live data. Next is a week's trial on an iPad by the window. As of 2026-12-30 the server isn't running, and the last log entry is from 4:40 pm on 2026-12-29.
 - No hardware has been chosen or bought. Some panels have been looked into (see Hardware under Background). The trial and the four-tone test come first, since they say whether to build a frame and what its panel has to do.
-- The project page and the recorded demo are live at https://jonplummer.com/sides/plane-window/. Checked 2026-12-30: the demo there matches `replay/`.
+- The project page and the recorded demo are live at https://jonplummer.com/sides/plane-window/. As of 2026-12-30 the demo there still has the old map icons, and `replay/` has the new ones.
 - The code is public at https://github.com/jplummer/plane-window. Notes that would give away the house's location are in plan.local.md, which Git ignores.
 
 ## Open tasks
 
 In order. Each group helps decide whether the next is worth doing.
+
+- [ ] Any time: copy `replay/` to jonplummer.com and deploy it, so the demo there gets the new map icons (see The replay under Background).
 
 ### 1. Run the trial
 
@@ -71,6 +73,9 @@ Our own window is already set up, so this can wait until there's a frame worth s
 
 ## Settled
 
+- 2026-12-30: The map's icons come from the same 3D shapes as the window's, seen from straight above, so there's one set to keep up. A tilted view was tried, and turned to mush at the map's size.
+  - A few parts are changed for the map only: propellers and rotor blades are thicker, the small jet's and turboprop's engines sit farther out, the small plane's wing is slimmer, and the skids and upright tails are left out.
+  - Size follows the plane's length, gently: 16 times as long is drawn twice as big, so a jumbo is 24 pixels and a small plane 14. Stronger differences were tried with sliders and looked weird. Distance doesn't change the size, since the rings show it.
 - 2026-12-29: Compass letters belong to the window view, on the same baseline as the airport's label, and give way to it. The map has its own north arrow. The letters used to sit at the top of the map, where they looked like they explained both, but with even spacing they were only right for the window.
 - 2026-12-29: Draw planes in the window for the way they're flying, at eight headings, climbing, level, or descending. A side view can only point left or right, and a plane coming straight in looked like it was leaving. In the Salt Lake City hour only 23% were close to side-on. Each kind is one rough 3D shape in `aircraft.mjs`, and the page works out the outline.
   - In silhouette, coming and going look the same end-on, so they share a drawing and the map settles which it is.
@@ -198,6 +203,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-30: Draw the map's icons from the window's 3D shapes, sized by length.
 - [x] 2026-12-30: Publish the project page and the recorded demo on jonplummer.com.
 - [x] 2026-12-29: Group each setting with its explanation.
 - [x] 2026-12-29: Draw near planes smaller in the window, and give the small jet two separate engines on the map.
