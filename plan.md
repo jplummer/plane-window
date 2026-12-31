@@ -4,52 +4,48 @@ Identify the planes going in and out of EUG as seen from our main windows.
 
 ## Current status
 
-Started 2026-12-23. The web page works on live data and is ready for a week's trial on a tablet by the window. Hardware is looked into but parked, with nothing chosen (see Hardware under Background). The code is public at https://github.com/jplummer/plane-window. Notes that would give away the house's location are in plan.local.md, which Git ignores.
+Started 2026-12-23. The goal is an e-ink display in a picture frame that names the planes outside (see "Where this is going" under Background). For now it's a web page.
 
-## Where this is going
-
-Written 2026-12-24, while still thinking it through. The phases are being worked out.
-
-The finished product is a picture frame on the wall. Inside are an e-ink display and a small Wi-Fi computer that does everything itself. No web service or other computer runs behind it, only the public sources it looks things up in. The iPad page is the step before that, and the place to work out the experience.
-
-Setup should feel like a product:
-
-- A location and a heading are enough. Everything else follows from them: which airports are in view, ground height, hills, the weather station, and where to search for planes.
-- Never ask which airport to watch. Work it out, and allow for several in view or none.
-- Get the location and heading automatically where possible. Ask only when that fails.
-- Moving to a new home, or to another window, should be as easy as the first setup.
-- The device serves the whole setup. Nothing may depend on an outside page or app.
-- Some windows have no airport in view, and some have several. Keep the split between window and map adjustable, since people will want different amounts of each.
-
-What makes that hard:
-
-- A frame has no GPS or compass of its own. A phone has both, so the phone is the likely setup tool.
-- Browsers share location and compass readings only with secure (HTTPS) pages. A page served by the frame or the Mac is plain HTTP.
-- The frame's heading isn't the window's. What matters is the way the window looks.
-- Compasses can be off indoors, so the person needs a way to check and correct the heading.
-- Trees and buildings shape what a person sees more than hills do, and we have no data on them. So "turn the wedge until it matches your view" is a hard thing to ask. Tapping something straight ahead on a street map is easier, and setup now works that way.
-- A photo of the view could show the trees and roofs. It can supply the location too. Tested 2026-12-24 on Jon's iPhone, on a plain HTTP page: a photo picked from the library kept its location and direction. A photo taken through the page kept neither. The direction was about 100° off for a landscape photo, so setup ignores it. So ask for a photo taken with the Camera app, and have an address as the fallback, since location can be switched off in the photo picker.
-- Looking up a location from nearby Wi-Fi networks is possible, but free coverage is patchy, and it sends the network list to someone else.
-- E-ink is slow, and may have only four tones. On the page, planes slide smoothly to each new position. On e-ink they'll jump, and only as often as the screen can redraw. There may also be nothing to tap.
-- Much later, the frame will need to update itself over Wi-Fi. The settings have to survive that, so keep them apart from the code.
-- The home location stays private. The plane feeds never receive it, and setup shouldn't change that.
+- The page works on live data. Next is a week's trial on an iPad by the window. As of 2026-12-30 the server isn't running, and the last log entry is from 4:40 pm on 2026-12-29.
+- No hardware has been chosen or bought. Some panels have been looked into (see Hardware under Background). The trial and the four-tone test come first, since they say whether to build a frame and what its panel has to do.
+- The project page and the recorded demo are live at https://jonplummer.com/sides/plane-window/. Checked 2026-12-30: the demo there matches `replay/`.
+- The code is public at https://github.com/jplummer/plane-window. Notes that would give away the house's location are in plan.local.md, which Git ignores.
 
 ## Open tasks
 
-- [ ] Replay, next: Jon to finish the page in the jonplummer-11ty repo (`src/sides/plane-window.md`), then publish it. It's no longer marked as a draft, so the next deploy of the site publishes it. The demo there is a copy of `replay/`, so copy it again after a rebuild.
-- [ ] Set the direction on an iPhone by tapping the map, then compare it with a direction worked out some other way. Within about 5° is good enough for other people to use.
-- [ ] Setup, next: look up an address when a photo has no location.
-- [ ] Setup, next: say what to expect, and choose the starting split, from a table of how busy the sky is.
+In order. Each group helps decide whether the next is worth doing.
+
+### 1. Run the trial
+
+- [ ] Mount the iPad by the window, start the server, and keep the Mac awake for the week.
+- [ ] On the first clear day, compare a plane you can see with its place on the page, and adjust the window center and width if it's off.
 - [ ] Check whether planes just above the horizon toward EUG are visible, or whether trees and roofs hide them. This decides whether landings or departures are the main show.
-- [ ] Compare a plane you can see with its place on the page, and adjust the window center and width if it's off.
-- [ ] See whether "Put each plane straight above its spot on the map" makes sense to people using the page.
-- [ ] Run it for a week.
-- [ ] Read the log: how many planes a day, how many were easy to spot, and how many flew over. Note whether anyone looked.
+- [ ] Run it for a week. Partway through, turn on "Put each plane straight above its spot on the map" and see whether it makes sense to people using the page.
+- [ ] Read the log: how many planes a day, how many were easy to spot, and how many flew over. Rows from 2026-12-23 to 12-29 are already there, so start with those. From 12-24 to 12-28 it averaged about 156 crossings, 57 easy to spot, and 12 overhead a day.
+- [ ] Decide whether the page earns a frame. Note whether anyone looked, and what they wanted to know.
+
+### 2. Choose the hardware
+
+Only if the trial says yes. The first two need no hardware.
+
+- [ ] Draw the page at 960 × 680 in four tones with no smoothed edges, and see whether text and small planes hold up. It won't show how the panel's greys look.
+- [ ] Use the log or a recording to work out how often the screen would need to redraw, and compare that with the panel's recommended wait and its life.
+- [ ] Find out whether the 13.3" (K) shows grey in its quick updates (see Open questions).
+- [ ] Choose a panel by price, size, and redraw speed, then the smallest computer that can run it. Check prices and stock again first.
+- [ ] Get the page showing on the panel before designing the enclosure.
+
+### 3. Make setup work for other people
+
+Our own window is already set up, so this can wait until there's a frame worth sharing.
+
+- [ ] Set the direction on an iPhone by tapping the map, then compare it with a direction worked out some other way. Within about 5° is good enough for other people to use.
+- [ ] Look up an address when a photo has no location.
+- [ ] Say what to expect, and choose the starting split, from a table of how busy the sky is.
 
 ## Maybe / for later
 
-- When hardware comes off the shelf: draw the page at 960 × 680 in four tones with no smoothed edges, and see whether text and small planes hold up. It won't show how the panel's greys look.
-- E-paper version: a wide strip with EUG fixed at the center and planes closing in or heading out on either side.
+- Test a more crowded sky than Salt Lake City's, such as Chicago O'Hare.
+- Slow down or pause the e-ink screen's updates when no one is likely to be looking, to make it last longer.
 - Use the Poem/1 clock as a first e-paper screen (see ~/Projects/poem-too). It asks its server for text once a minute, two lines at a time, so it could name the plane but not draw the sky.
 - A separate product: a phone app that names the plane you point at, with the label over the real sky, similar to Pointer-AR (see ~/Projects/pointer-ar). Lining a plane up with where you see it belongs there, since this page is a diagram.
 - Have pointer-bot point at the plane while the screen names it (see ~/Projects/pointer-bot).
@@ -70,7 +66,8 @@ What makes that hard:
 - How far away can we spot small planes? The script guesses 6 miles.
 - What counts as overhead? The script guesses within 1.5 miles and below 10,000 ft. The `overhead` rows in the log will help correct it.
 - Can the 13.3" (K) panel show grey in its quick updates, or only black and white? If only black and white, hidden planes could be outlines, in both views. Find out before buying.
-- Where should it run long term? The trial needs the Mac awake.
+- Is the cloud base drawn the right way, and what should happen to planes above it? Still experimenting.
+- Does how far up and down you can see through the window matter? Setup asks only for the direction and width.
 
 ## Settled
 
@@ -108,6 +105,34 @@ What makes that hard:
 - 2026-12-23: The project lives in ~/Projects/plane-window.
 
 ## Background
+
+### Where this is going
+
+Written 2026-12-24, while still thinking it through. The phases are now the groups under Open tasks.
+
+The finished product is a picture frame on the wall. Inside are an e-ink display and a small Wi-Fi computer that does everything itself. No web service or other computer runs behind it, only the public sources it looks things up in. The iPad page is the step before that, and the place to work out the experience.
+
+Setup should feel like a product:
+
+- A location and a heading are enough. Everything else follows from them: which airports are in view, ground height, hills, the weather station, and where to search for planes.
+- Never ask which airport to watch. Work it out, and allow for several in view or none.
+- Get the location and heading automatically where possible. Ask only when that fails.
+- Moving to a new home, or to another window, should be as easy as the first setup.
+- The device serves the whole setup. Nothing may depend on an outside page or app.
+- Some windows have no airport in view, and some have several. Keep the split between window and map adjustable, since people will want different amounts of each.
+
+What makes that hard:
+
+- A frame has no GPS or compass of its own. A phone has both, so the phone is the likely setup tool.
+- Browsers share location and compass readings only with secure (HTTPS) pages. A page served by the frame or the Mac is plain HTTP.
+- The frame's heading isn't the window's. What matters is the way the window looks.
+- Compasses can be off indoors, so the person needs a way to check and correct the heading.
+- Trees and buildings shape what a person sees more than hills do, and we have no data on them. So "turn the wedge until it matches your view" is a hard thing to ask. Tapping something straight ahead on a street map is easier, and setup now works that way.
+- A photo of the view could show the trees and roofs. It can supply the location too. Tested 2026-12-24 on Jon's iPhone, on a plain HTTP page: a photo picked from the library kept its location and direction. A photo taken through the page kept neither. The direction was about 100° off for a landscape photo, so setup ignores it. So ask for a photo taken with the Camera app, and have an address as the fallback, since location can be switched off in the photo picker.
+- Looking up a location from nearby Wi-Fi networks is possible, but free coverage is patchy, and it sends the network list to someone else.
+- E-ink is slow, and may have only four tones. On the page, planes slide smoothly to each new position. On e-ink they'll jump, and only as often as the screen can redraw. There may also be nothing to tap.
+- Much later, the frame will need to update itself over Wi-Fi. The settings have to survive that, so keep them apart from the code.
+- The home location stays private. The plane feeds never receive it, and setup shouldn't change that.
 
 ### Geometry
 
@@ -155,6 +180,7 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ### The replay
 
+- jonplummer.com serves a copy of `replay/`, kept in the jonplummer-11ty repo at `src/assets/demos/plane-window/`. After a rebuild, copy it there again and deploy the site. The project page is `src/sides/plane-window.md` in that repo.
 - `record.mjs` saves what adsb.lol sends, plus weather and routes, to `recordings/`. Git ignores that folder, since it holds tail numbers. It won't start unless adsb.lol has enough requests left for the whole recording. adsb.lol's data is under the ODbL license, so credit it.
 - `build-replay.mjs` runs a recording through the same code as live planes and writes a page to `replay/` that any web host can serve. It reuses the live page as is, so a design change only needs a rebuild.
 - `history.mjs` works out the day before a recording, from adsb.lol's history and that day's weather reports, so the count starts from midnight. The history is one file for the whole world (3.4 GB for 2026-12-28), and keeps fewer points per plane than the live feed sends. Thinning the recorded hour to a point a minute changed its count from 97 planes to 95. The history stops at midnight UTC, so the 5 minutes before this recording are missing.
@@ -172,6 +198,8 @@ Leading choice: the Waveshare 13.3" HAT (K), run by a Raspberry Pi Zero 2 W. A r
 
 ## Done
 
+- [x] 2026-12-30: Publish the project page and the recorded demo on jonplummer.com.
+- [x] 2026-12-29: Group each setting with its explanation.
 - [x] 2026-12-29: Draw near planes smaller in the window, and give the small jet two separate engines on the map.
 - [x] 2026-12-29: Add a north arrow to the map, and move the compass letters into the window view.
 - [x] 2026-12-29: Draw planes in the window for the way they're flying.
